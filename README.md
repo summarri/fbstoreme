@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 <div align="center">
 
   [![Go Report Card](https://goreportcard.com/badge/github.com/gtsteffaniak/filebrowser/backend)](https://goreportcard.com/report/github.com/gtsteffaniak/filebrowser/backend)
@@ -136,3 +137,4 @@ Can browse archive files      | :construction: | ❌ | ✅ | ❌ | ❌ | ✅ |
 Can convert documents         | :construction: | ❌ | ✅ | ❌ | ❌ | ✅ |
 Can convert videos            | :construction: | ❌ | ✅ | ❌ | ❌ | ❌ |
 Can convert photos            | :construction: | ❌ | ✅ | ❌ | ❌ | ❌ |
+>>>>>>> c4843fa297e63d698f185490ac7dfbbd1172519
