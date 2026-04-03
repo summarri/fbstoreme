@@ -7,12 +7,12 @@ import (
 
 // validateShareInfo migrates share links to add default sidebar links
 func validateShareInfo() {
-	if store.Share == nil {
+	if store.GetShare() == nil {
 		return
 	}
 
 	// Get all shares
-	shares, err := store.Share.All()
+	shares, err := store.GetShare().All()
 	if err != nil {
 		logger.Debugf("No shares found or error getting shares: %v", err)
 		return
@@ -42,7 +42,7 @@ func validateShareInfo() {
 			link.Version = 1
 
 			// Save the updated share
-			if err := store.Share.Save(link); err != nil {
+			if err := store.GetShare().Save(link); err != nil {
 				logger.Errorf("Failed to migrate share %s: %v", link.Hash, err)
 				continue
 			}

@@ -22,6 +22,13 @@ type BoltStore struct {
 	Indexing *dbindex.Storage
 }
 
+func (s *BoltStore) GetUsers() *users.Storage    { return s.Users }
+func (s *BoltStore) GetShare() *share.Storage    { return s.Share }
+func (s *BoltStore) GetAuth() *auth.Storage      { return s.Auth }
+func (s *BoltStore) GetSettings() *settings.Storage { return s.Settings }
+func (s *BoltStore) GetAccess() *access.Storage  { return s.Access }
+func (s *BoltStore) GetIndexing() *dbindex.Storage { return s.Indexing }
+
 // NewStorage creates a storage.Storage based on Bolt DB.
 func NewStorage(db *storm.DB) (*BoltStore, error) {
 	userStore := users.NewStorage(usersBackend{db: db})
@@ -34,7 +41,7 @@ func NewStorage(db *storm.DB) (*BoltStore, error) {
 		Share:    share.NewStorage(shareBackend{db: db}, userStore),
 		Auth:     authStore,
 		Settings: settings.NewStorage(settingsBackend{db: db}),
-		Access:   access.NewStorage(db, userStore),
+		Access:   access.NewStorage(NewAccessDB(db), userStore),
 		Indexing: dbindex.NewStorage(indexingBackend{db: db}),
 	}, nil
 }

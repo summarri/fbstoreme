@@ -16,8 +16,13 @@ import (
 
 	"github.com/coreos/go-systemd/v22/activation"
 	"github.com/gtsteffaniak/filebrowser/backend/adapters/fs/fileutils"
+	"github.com/gtsteffaniak/filebrowser/backend/auth"
 	"github.com/gtsteffaniak/filebrowser/backend/common/settings"
-	"github.com/gtsteffaniak/filebrowser/backend/database/storage/bolt"
+	"github.com/gtsteffaniak/filebrowser/backend/database"
+	"github.com/gtsteffaniak/filebrowser/backend/database/access"
+	"github.com/gtsteffaniak/filebrowser/backend/database/dbindex"
+	"github.com/gtsteffaniak/filebrowser/backend/database/share"
+	"github.com/gtsteffaniak/filebrowser/backend/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/events"
 	"github.com/gtsteffaniak/go-logger/logger"
 	// http-swagger middleware
@@ -33,14 +38,31 @@ func GetEmbeddedAssets() embed.FS {
 	return assets
 }
 
+// httpStore mirrors the Store interface fields so all handlers can use store.Users, store.Share, etc.
+type httpStore struct {
+	Users    *users.Storage
+	Share    *share.Storage
+	Auth     *auth.Storage
+	Settings *settings.Storage
+	Access   *access.Storage
+	Indexing *dbindex.Storage
+}
+
 var (
-	store   *bolt.BoltStore
+	store   *httpStore
 	config  *settings.Settings
 	assetFs fs.FS
 )
 
-func StartHttp(ctx context.Context, storage *bolt.BoltStore, shutdownComplete chan struct{}) {
-	store = storage
+func StartHttp(ctx context.Context, storage database.Store, shutdownComplete chan struct{}) {
+	store = &httpStore{
+		Users:    storage.GetUsers(),
+		Share:    storage.GetShare(),
+		Auth:     storage.GetAuth(),
+		Settings: storage.GetSettings(),
+		Access:   storage.GetAccess(),
+		Indexing: storage.GetIndexing(),
+	}
 	config = &settings.Config
 	var err error
 	// Start pprof server in a separate goroutine
