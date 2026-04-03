@@ -157,20 +157,20 @@ func setRule(dbConfig, fsPath, indexPath, ruleCategory, value string, allow bool
 	if allow {
 		switch ruleCategory {
 		case "user":
-			err = store.Access.AllowUser(fsPath, indexPath, value)
+			err = store.GetAccess().AllowUser(fsPath, indexPath, value)
 		case "group":
-			err = store.Access.AllowGroup(fsPath, indexPath, value)
+			err = store.GetAccess().AllowGroup(fsPath, indexPath, value)
 		default:
 			return fmt.Errorf("invalid ruleCategory for allow: must be 'user' or 'group'")
 		}
 	} else {
 		switch ruleCategory {
 		case "user":
-			err = store.Access.DenyUser(fsPath, indexPath, value)
+			err = store.GetAccess().DenyUser(fsPath, indexPath, value)
 		case "group":
-			err = store.Access.DenyGroup(fsPath, indexPath, value)
+			err = store.GetAccess().DenyGroup(fsPath, indexPath, value)
 		case "all":
-			err = store.Access.DenyAll(fsPath, indexPath)
+			err = store.GetAccess().DenyAll(fsPath, indexPath)
 		default:
 			return fmt.Errorf("invalid ruleCategory: must be 'user', 'group', or 'all'")
 		}
@@ -203,7 +203,7 @@ func setUser(dbConfig string, asAdmin bool) error {
 	username := userInfo[0]
 	password := userInfo[1]
 	_ = getStore(dbConfig) // ignore bool check
-	user, err := store.Users.Get(username)
+	user, err := store.GetUsers().Get(username)
 	if err != nil {
 		newUser := users.User{
 			Username:    username,
@@ -250,7 +250,7 @@ func setUser(dbConfig string, asAdmin bool) error {
 	if user.Version == 0 {
 		user.Version = 1
 	}
-	err = store.Users.Save(user, true, false)
+	err = store.GetUsers().Save(user, true, false)
 	if err != nil {
 		return fmt.Errorf("could not update user: %v", err)
 	}

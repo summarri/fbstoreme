@@ -15,8 +15,8 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/common/settings"
 	"github.com/gtsteffaniak/filebrowser/backend/common/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/common/version"
+	"github.com/gtsteffaniak/filebrowser/backend/database"
 	"github.com/gtsteffaniak/filebrowser/backend/database/storage"
-	"github.com/gtsteffaniak/filebrowser/backend/database/storage/bolt"
 	"github.com/gtsteffaniak/filebrowser/backend/ffmpeg"
 	fbhttp "github.com/gtsteffaniak/filebrowser/backend/http"
 	"github.com/gtsteffaniak/filebrowser/backend/icons"
@@ -27,7 +27,7 @@ import (
 	"github.com/swaggo/swag"
 )
 
-var store *bolt.BoltStore
+var store database.Store
 
 func getStore(configFile string) bool {
 	// Use the config file (global flag)
@@ -129,10 +129,10 @@ func StartFilebrowser() {
 	}
 
 	// Set indexing storage for persistence
-	if store != nil && store.Indexing != nil {
-		indexing.SetIndexingStorage(store.Indexing)
+	if store != nil && store.GetIndexing() != nil {
+		indexing.SetIndexingStorage(store.GetIndexing())
 		if isNewDb {
-			if err := store.Indexing.ResetAllComplexities(); err != nil {
+			if err := store.GetIndexing().ResetAllComplexities(); err != nil {
 				logger.Errorf("Failed to reset index complexities: %v", err)
 			}
 		}
@@ -180,7 +180,7 @@ func StartFilebrowser() {
 	logger.Info("Shutdown complete.")
 }
 
-func rootCMD(ctx context.Context, store *bolt.BoltStore, serverConfig *settings.Server, shutdownComplete chan struct{}) error {
+func rootCMD(ctx context.Context, store database.Store, serverConfig *settings.Server, shutdownComplete chan struct{}) error {
 	if serverConfig.NumImageProcessors < 1 {
 		logger.Fatal("Image resize workers count could not be < 1")
 	}

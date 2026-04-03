@@ -1,4 +1,22 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: filebrowser-postgres
+    environment:
+      POSTGRES_USER: filebrowser
+      POSTGRES_PASSWORD: filebrowser
+      POSTGRES_DB: filebrowser
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - filebrowser-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U filebrowser"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
   local-playwright:
     container_name: local-playwright
     ports:
@@ -7,10 +25,10 @@ services:
       dockerfile: ./_docker/Dockerfile.playwright-local
       context: ../
   local-playwright-screenshots:
-    container_name: local-playwright
+    container_name: local-playwright-screenshots
     volumes:
       - ../frontend/generated:/app/frontend/generated
-    entrypoint: ["/bin/sh", "-c", "./filebrowser & sleep 2 && cd ../frontend && npx playwright test --project dark-screenshots && npx playwright test --project light-screenshots"]
+    entrypoint: ["/bin/sh", "-c", "./filebrowser & sleep 10 && cd ../frontend && npx playwright test --project dark-screenshots && npx playwright test --project light-screenshots"]
     build:
       dockerfile: ./_docker/Dockerfile.playwright-local
       context: ../
@@ -43,9 +61,23 @@ services:
       dockerfile: ./_docker/Dockerfile.slim
   filebrowser:
     hostname: filebrowser
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - filebrowser-net
     volumes:
       - '../frontend:/home/frontend'
       - "./src/proxy/backend/config.yaml:/home/filebrowser/data/config.yaml"
     build:
       context: ../
       dockerfile: ./_docker/Dockerfile.slim
+
+volumes:
+  postgres_data:
+
+networks:
+  filebrowser-net:
+    driver: bridge

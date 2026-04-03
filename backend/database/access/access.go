@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/asdine/storm/v3"
 	"github.com/gtsteffaniak/filebrowser/backend/common/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/common/settings"
 	"github.com/gtsteffaniak/filebrowser/backend/common/utils"
@@ -27,8 +26,6 @@ var (
 	rulesCache      = cache.NewCache[map[string]FrontendAccessRule](1 * time.Minute) // for rules
 )
 
-const accessRulesBucket = "access_rules"
-const accessRulesKey = "rules"
 const accessChangedKey = "newRule:"
 
 type RuleMap map[string]*AccessRule
@@ -79,7 +76,7 @@ type Storage struct {
 	Groups        GroupMap            // key: group name, value: set of usernames - in-memory authoritative state
 	RevokedTokens map[string]struct{} // set of revoked token hashes - in-memory authoritative state
 	HashedTokens  map[string]uint     // maps token hash → user ID - in-memory authoritative state
-	DB            *storm.DB           // Optional: DB for persistence
+	DB            DBBackend           // Optional: DB for persistence
 	Users         *users.Storage      // Reference to users storage
 }
 
@@ -98,7 +95,7 @@ func (s *Storage) SaveToDB() error {
 	if err != nil {
 		return err
 	}
-	return s.DB.Set(accessRulesBucket, accessRulesKey, data)
+	return s.DB.SaveAccessRules(data)
 }
 
 // Flush persists the current in-memory state to the backing store.
@@ -114,10 +111,12 @@ func (s *Storage) LoadFromDB() error {
 	if s.DB == nil {
 		return nil
 	}
-	var data []byte
-	err := s.DB.Get(accessRulesBucket, accessRulesKey, &data)
+	data, err := s.DB.LoadAccessRules()
 	if err != nil {
 		return err
+	}
+	if data == nil {
+		return nil
 	}
 	var storage dbStorage
 	if err := json.Unmarshal(data, &storage); err != nil {
@@ -155,7 +154,7 @@ func (s *Storage) LoadFromDB() error {
 //	store := NewStorage(db, usersStore)
 //	err := store.LoadFromDB()
 //	if err != nil { /* handle error */ }
-func NewStorage(db *storm.DB, usersStore *users.Storage) *Storage {
+func NewStorage(db DBBackend, usersStore *users.Storage) *Storage {
 	var s = &Storage{
 		AllRules:      make(SourceRuleMap),
 		Groups:        make(GroupMap),

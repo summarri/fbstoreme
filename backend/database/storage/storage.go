@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,14 +11,35 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/adapters/fs/fileutils"
 	"github.com/gtsteffaniak/filebrowser/backend/common/settings"
 	"github.com/gtsteffaniak/filebrowser/backend/common/utils"
+	"github.com/gtsteffaniak/filebrowser/backend/database"
 	"github.com/gtsteffaniak/filebrowser/backend/database/storage/bolt"
+	"github.com/gtsteffaniak/filebrowser/backend/database/storage/postgres"
 	"github.com/gtsteffaniak/filebrowser/backend/database/users"
 	"github.com/gtsteffaniak/go-logger/logger"
 )
 
 var userStore *users.Storage
 
-func InitializeDb(path string) (*bolt.BoltStore, bool, error) {
+func InitializeDb(path string) (database.Store, bool, error) {
+	if settings.Config.Server.DatabaseType == "postgres" {
+		return initPostgres()
+	}
+	return initBolt(path)
+}
+
+func initPostgres() (database.Store, bool, error) {
+	connString := settings.Config.Server.PostgresUrl
+	store, err := postgres.NewStorage(context.Background(), connString)
+	if err != nil {
+		return nil, false, fmt.Errorf("postgres init: %w", err)
+	}
+	_ = store.GetAccess().LoadFromDB()
+	store.GetShare().LoadShareCacheFromDB()
+	userStore = store.GetUsers()
+	return store, true, nil
+}
+
+func initBolt(path string) (database.Store, bool, error) {
 	logger.Debugf("Initializing database: %v", path)
 	exists, err := dbExists(path)
 	if err != nil {
@@ -35,7 +57,6 @@ func InitializeDb(path string) (*bolt.BoltStore, bool, error) {
 		return nil, exists, err
 	}
 	// Load access rules from DB on startup
-	// ignoring errors because
 	_ = store.Access.LoadFromDB()
 	// Load share cache from DB so shareByHash/shareByPath are populated at startup
 	store.Share.LoadShareCacheFromDB()
@@ -76,11 +97,11 @@ func dbExists(path string) (bool, error) {
 	return false, err
 }
 
-func quickSetup(store *bolt.BoltStore) {
+func quickSetup(store database.Store) {
 	settings.Config.Auth.Key = utils.GenerateKey()
-	err := store.Settings.Save(&settings.Config)
+	err := store.GetSettings().Save(&settings.Config)
 	utils.CheckErr("store.Settings.Save", err)
-	err = store.Settings.SaveServer(&settings.Config.Server)
+	err = store.GetSettings().SaveServer(&settings.Config.Server)
 	utils.CheckErr("store.Settings.SaveServer", err)
 	passwordAuth := settings.Config.Auth.Methods.PasswordAuth.Enabled
 	noAuth := settings.Config.Auth.Methods.NoAuth
@@ -104,7 +125,7 @@ func quickSetup(store *bolt.BoltStore) {
 		user.Permissions = settings.AdminPerms()
 		user.ShowFirstLogin = settings.Env.IsFirstLoad && user.Permissions.Admin
 		logger.Debugf("Creating user as admin: %v %v", user.Username, user.Password)
-		err = store.Users.Save(user, true, true)
+		err = store.GetUsers().Save(user, true, true)
 		utils.CheckErr("store.Users.Save", err)
 	}
 }

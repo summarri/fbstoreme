@@ -56,7 +56,9 @@ type Server struct {
 	ListenAddress                string         `json:"listen"`                                 // address to listen on (default: 0.0.0.0)
 	BaseURL                      string         `json:"baseURL"`                                // base URL for the server, the subpath that the server is running on.
 	Logging                      []LogConfig    `json:"logging" yaml:"logging"`
-	Database                     string         `json:"database"` // path to the database file
+	Database                     string         `json:"database"`     // path to the database file
+	DatabaseType                 string         `json:"databaseType"` // "bolt" or "postgres" (default: "bolt")
+	PostgresUrl                  string         `json:"postgresUrl"`  // postgres connection string (used when databaseType is "postgres")
 	Sources                      []*Source      `json:"sources" validate:"required,dive"`
 	ExternalUrl                  string         `json:"externalUrl"`     // used by share links if set (eg. http://mydomain.com)
 	InternalUrl                  string         `json:"internalUrl"`     // used by integrations if set, this is the base domain that an integration service will use to communicate with filebrowser (eg. http://localhost:8080)
