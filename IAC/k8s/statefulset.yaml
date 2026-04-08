@@ -1,0 +1,83 @@
+# ${ECR_REPOSITORY_URL} and ${IMAGE_TAG} are substituted by CI/CD before apply.
+# StatefulSet is used (over Deployment) because EBS volumes are ReadWriteOnce
+# and need stable pod identity for proper volume attachment.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: filebrowser
+  namespace: filebrowser
+  labels:
+    app: filebrowser
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: filebrowser
+  serviceName: filebrowser
+  template:
+    metadata:
+      labels:
+        app: filebrowser
+    spec:
+      serviceAccountName: filebrowser
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: filebrowser
+          image: ${ECR_REPOSITORY_URL}:${IMAGE_TAG}
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          env:
+            # Override Dockerfile defaults to be explicit — both point into the EBS-backed data volume.
+            - name: FILEBROWSER_CONFIG
+              value: /home/filebrowser/data/config.yaml
+            - name: FILEBROWSER_DATABASE
+              value: /home/filebrowser/data/database.db
+          volumeMounts:
+            # EBS volume for SQLite index database
+            - name: data
+              mountPath: /home/filebrowser/data
+            # EBS volume for user-uploaded files
+            - name: userfiles
+              mountPath: /home/filebrowser/userfiles
+            # Config Secret overlaid as a single file on top of the data volume.
+            # subPath ensures only config.yaml is mounted, not the full Secret directory.
+            - name: config
+              mountPath: /home/filebrowser/data/config.yaml
+              subPath: config.yaml
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: filebrowser-data
+        - name: userfiles
+          persistentVolumeClaim:
+            claimName: filebrowser-userfiles
+        - name: config
+          secret:
+            secretName: filebrowser-config
