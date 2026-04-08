@@ -1,0 +1,26 @@
+# Copy this file to terraform.tfvars and fill in the values.
+# terraform.tfvars is gitignored — never commit real values.
+
+# ─── Required ────────────────────────────────────────────────────────────────
+alert_email = "your-email@example.com"
+
+# ─── Optional overrides (defaults are set in variables.tf) ───────────────────
+aws_region             = "ap-southeast-1"
+project                = "fbstoreme"
+environment            = "learning"
+
+eks_cluster_name       = "storeme-cluster"
+eks_cluster_version    = "1.29"
+eks_node_instance_type = "t3.medium"
+
+rds_instance_class     = "db.t3.micro"
+rds_db_name            = "filebrowser"
+rds_username           = "filebrowser"
+rds_allocated_storage  = 20
+
+budget_limit_amount    = "45"
+
+# 12:00 AM PH time = 16:00 UTC
+auto_off_schedule      = "cron(0 16 * * ? *)"
+
+github_repo            = "summarri/fbstoreme"

@@ -1,0 +1,129 @@
+name: Deploy to EKS
+
+# Triggers on push to main — runs after existing CI (main.yaml) completes.
+# Requires one GitHub secret: AWS_ROLE_ARN
+#   Value: terraform output -raw github_actions_role_arn
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  id-token: write  # Required for OIDC → AWS role assumption
+  contents: read
+
+env:
+  AWS_REGION: ap-southeast-1
+  EKS_CLUSTER_NAME: storeme-cluster
+  ECR_REPOSITORY: filebrowser/app
+
+jobs:
+  deploy:
+    name: Build and Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      # ── Checkout ────────────────────────────────────────────────────────────
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ── AWS Auth (OIDC — no static keys) ────────────────────────────────────
+      # AWS_ROLE_ARN secret = terraform output -raw github_actions_role_arn
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # ── ECR Login ────────────────────────────────────────────────────────────
+      - name: Login to ECR
+        id: ecr-login
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # ── Docker Build & Push ─────────────────────────────────────────────────
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./_docker/Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            VERSION=${{ github.ref_name }}
+            REVISION=${{ github.sha }}
+          tags: |
+            ${{ steps.ecr-login.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+            ${{ steps.ecr-login.outputs.registry }}/${{ env.ECR_REPOSITORY }}:latest
+          cache-from: type=registry,ref=${{ steps.ecr-login.outputs.registry }}/${{ env.ECR_REPOSITORY }}:latest
+          cache-to: type=inline
+
+      # ── Fetch dynamic values from AWS ────────────────────────────────────────
+      - name: Fetch postgres URL from Secrets Manager
+        run: |
+          SECRET=$(aws secretsmanager get-secret-value \
+            --secret-id fbstoreme/postgres \
+            --query SecretString \
+            --output text)
+          POSTGRES_URL=$(echo "$SECRET" | jq -r '.url')
+          # Mask the URL so it never appears in logs
+          echo "::add-mask::$POSTGRES_URL"
+          echo "POSTGRES_URL=$POSTGRES_URL" >> "$GITHUB_ENV"
+
+      - name: Fetch IAM role ARN for pod IRSA
+        run: |
+          ROLE_ARN=$(aws iam get-role \
+            --role-name fbstoreme-filebrowser-pod-role \
+            --query 'Role.Arn' \
+            --output text)
+          echo "FILEBROWSER_POD_ROLE_ARN=$ROLE_ARN" >> "$GITHUB_ENV"
+
+      - name: Set ECR and image tag env vars
+        run: |
+          echo "ECR_REPOSITORY_URL=${{ steps.ecr-login.outputs.registry }}/${{ env.ECR_REPOSITORY }}" >> "$GITHUB_ENV"
+          echo "IMAGE_TAG=${{ github.sha }}" >> "$GITHUB_ENV"
+
+      # ── Configure kubectl ────────────────────────────────────────────────────
+      - name: Update kubeconfig
+        run: |
+          aws eks update-kubeconfig \
+            --region ${{ env.AWS_REGION }} \
+            --name ${{ env.EKS_CLUSTER_NAME }}
+
+      # ── Apply Kubernetes Manifests ───────────────────────────────────────────
+      # Order matters:
+      #   1. Static resources (Namespace, StorageClass, PVC, Service)
+      #   2. Config Secret (has POSTGRES_URL — must exist before pod starts)
+      #   3. ServiceAccount (has IRSA annotation — must exist before pod starts)
+      #   4. StatefulSet (references all of the above)
+
+      - name: Apply static manifests
+        run: kubectl apply -k IAC/k8s/
+
+      - name: Apply config Secret
+        run: envsubst < IAC/k8s/configsecret.template.yaml | kubectl apply -f -
+
+      - name: Apply ServiceAccount
+        run: envsubst < IAC/k8s/serviceaccount.yaml | kubectl apply -f -
+
+      - name: Deploy StatefulSet
+        run: envsubst < IAC/k8s/statefulset.yaml | kubectl apply -f -
+
+      # ── Wait for pod to be ready ─────────────────────────────────────────────
+      - name: Wait for rollout
+        run: |
+          kubectl rollout status statefulset/filebrowser \
+            --namespace filebrowser \
+            --timeout=300s
+
+      # ── Print access info ────────────────────────────────────────────────────
+      - name: Print access URL
+        run: |
+          NODE_IP=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="ExternalIP")].address}')
+          echo ""
+          echo "App deployed successfully."
+          echo "Access: http://${NODE_IP}:30080"
+          echo ""
+          echo "DNS: Point storeme.cloudfabric.dev A record -> ${NODE_IP}"
