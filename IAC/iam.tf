@@ -233,12 +233,24 @@ resource "aws_iam_policy" "github_actions" {
         Resource = ["*"]
       },
       {
-        Sid    = "Secrets"
+        Sid    = "SecretsManagerRead"
         Effect = "Allow"
-        Action = [
-          "secretsmanager:GetSecretValue"
+        Action = ["secretsmanager:GetSecretValue"]
+        Resource = [
+          "arn:aws:secretsmanager:${var.aws_region}:*:secret:${var.project}/*"
         ]
+      },
+      {
+        Sid    = "KMSDecryptSecrets"
+        Effect = "Allow"
+        Action = ["kms:Decrypt", "kms:GenerateDataKey"]
         Resource = ["*"]
+      },
+      {
+        Sid    = "IAMGetRole"
+        Effect = "Allow"
+        Action = ["iam:GetRole"]
+        Resource = ["arn:aws:iam::*:role/${var.project}-filebrowser-pod-role"]
       },
     ]
   })
