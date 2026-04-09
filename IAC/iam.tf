@@ -232,6 +232,14 @@ resource "aws_iam_policy" "github_actions" {
         ]
         Resource = ["*"]
       },
+      {
+        Sid    = "Secrets"
+        Effect = "Allow"
+        Action = [
+          "secretsmanager:GetSecretValue"
+        ]
+        Resource = ["*"]
+      },
     ]
   })
 }
