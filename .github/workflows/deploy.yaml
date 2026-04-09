@@ -14,7 +14,7 @@ permissions:
 
 env:
   AWS_REGION: ap-southeast-1
-  EKS_CLUSTER_NAME: storeme-cluster
+  EKS_CLUSTER_NAME: fbstoreme-cluster
   ECR_REPOSITORY: filebrowser/app
 
 jobs:
