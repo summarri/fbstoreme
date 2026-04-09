@@ -82,7 +82,7 @@ resource "aws_eks_node_group" "main" {
 resource "aws_eks_addon" "coredns" {
   cluster_name                = aws_eks_cluster.main.name
   addon_name                  = "coredns"
-  addon_version               = "v1.11.4-eksbuild.2"
+  addon_version               = "v1.13.2-eksbuild.4"
   resolve_conflicts_on_update = "OVERWRITE"
 
   depends_on = [aws_eks_node_group.main]
@@ -91,14 +91,14 @@ resource "aws_eks_addon" "coredns" {
 resource "aws_eks_addon" "kube_proxy" {
   cluster_name                = aws_eks_cluster.main.name
   addon_name                  = "kube-proxy"
-  addon_version               = "v1.32.6-eksbuild.12"
+  addon_version               = "v1.35.3-eksbuild.2"
   resolve_conflicts_on_update = "OVERWRITE"
 }
 
 resource "aws_eks_addon" "vpc_cni" {
   cluster_name                = aws_eks_cluster.main.name
   addon_name                  = "vpc-cni"
-  addon_version               = "v1.20.4-eksbuild.2"
+  addon_version               = "v1.21.1-eksbuild.7"
   resolve_conflicts_on_update = "OVERWRITE"
 }
 
@@ -110,6 +110,28 @@ resource "aws_eks_addon" "ebs_csi_driver" {
   resolve_conflicts_on_update = "OVERWRITE"
 
   depends_on = [aws_eks_node_group.main]
+}
+
+# ─── EKS Access Entries ─────────────────────────────────────────────────────
+# EKS 1.35 uses access entries instead of aws-auth ConfigMap.
+# GitHub Actions role needs cluster-level kubectl access to apply manifests.
+
+resource "aws_eks_access_entry" "github_actions" {
+  cluster_name  = aws_eks_cluster.main.name
+  principal_arn = aws_iam_role.github_actions.arn
+  type          = "STANDARD"
+}
+
+resource "aws_eks_access_policy_association" "github_actions" {
+  cluster_name  = aws_eks_cluster.main.name
+  principal_arn = aws_iam_role.github_actions.arn
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+
+  access_scope {
+    type = "cluster"
+  }
+
+  depends_on = [aws_eks_access_entry.github_actions]
 }
 
 # ─── OIDC Provider for IRSA ─────────────────────────────────────────────────
