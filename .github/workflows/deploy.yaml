@@ -67,8 +67,19 @@ jobs:
             --secret-id fbstoreme/postgres \
             --query SecretString \
             --output text)
-          POSTGRES_URL=$(echo "$SECRET" | jq -r '.url')
-          # Mask the URL so it never appears in logs
+          # Extract individual fields — password may contain special chars
+          # that break URL parsing if not percent-encoded
+          DB_HOST=$(echo "$SECRET" | jq -r '.host')
+          DB_PORT=$(echo "$SECRET" | jq -r '.port')
+          DB_NAME=$(echo "$SECRET" | jq -r '.dbname')
+          DB_USER=$(echo "$SECRET" | jq -r '.username')
+          DB_PASS=$(echo "$SECRET" | jq -r '.password')
+          # Percent-encode the password so special chars (!#$%&* etc) are URL-safe
+          DB_PASS_ENCODED=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=''))" "$DB_PASS")
+          POSTGRES_URL="postgres://${DB_USER}:${DB_PASS_ENCODED}@${DB_HOST}:${DB_PORT}/${DB_NAME}?sslmode=require"
+          # Mask both raw and encoded password so neither appears in logs
+          echo "::add-mask::$DB_PASS"
+          echo "::add-mask::$DB_PASS_ENCODED"
           echo "::add-mask::$POSTGRES_URL"
           echo "POSTGRES_URL=$POSTGRES_URL" >> "$GITHUB_ENV"
 

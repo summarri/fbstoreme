@@ -20,6 +20,10 @@ spec:
         app: filebrowser
     spec:
       serviceAccountName: filebrowser
+      # Pin pod to ap-southeast-1b — matches where EBS volumes are provisioned.
+      # Prevents AZ mismatch when node group recycles and lands in a different AZ.
+      nodeSelector:
+        topology.kubernetes.io/zone: ap-southeast-1b
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000

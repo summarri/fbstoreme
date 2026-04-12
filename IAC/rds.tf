@@ -4,9 +4,8 @@
 # for the 15-day learning environment.
 
 resource "random_password" "rds" {
-  length           = 24
-  special          = true
-  override_special = "!#$%&*()-_=+[]{}<>:?"
+  length  = 24
+  special = false  # alphanumeric only — avoids URL percent-encoding issues in postgres connection string
 }
 
 resource "aws_db_subnet_group" "main" {
@@ -45,9 +44,10 @@ resource "aws_db_instance" "main" {
   backup_window           = "03:00-04:00"
   maintenance_window      = "sun:04:00-sun:05:00"
 
-  storage_encrypted          = true
-  kms_key_id                 = aws_kms_key.main.arn
-  auto_minor_version_upgrade = false
+  storage_encrypted            = true
+  kms_key_id                   = aws_kms_key.main.arn
+  auto_minor_version_upgrade   = false
+  allow_major_version_upgrade  = true
 
   # Performance Insights disabled — not needed for learning, saves cost
   performance_insights_enabled = false
