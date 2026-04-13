@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/gtsteffaniak/filebrowser/backend/common/errors"
+	"github.com/gtsteffaniak/filebrowser/backend/common/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/database/users"
 )
 
@@ -70,6 +71,14 @@ func (b *usersBackend) Gets() ([]*users.User, error) {
 
 func (b *usersBackend) Save(u *users.User, changePass bool, disableScopeChange bool) error {
 	ctx := context.Background()
+	// Hash password when changing it — mirrors bolt backend behaviour.
+	if u.LoginMethod == users.LoginMethodPassword && changePass && u.Password != "" {
+		hashed, err := utils.HashPwd(u.Password)
+		if err != nil {
+			return fmt.Errorf("hashing password: %w", err)
+		}
+		u.Password = hashed
+	}
 	permJSON, err := json.Marshal(u.Permissions)
 	if err != nil {
 		return err
@@ -234,8 +243,8 @@ func scanUser(row interface {
 }
 
 // marshalUserSettings serializes NonAdminEditable fields into JSONB.
+// Password is excluded — it is stored in the dedicated `password` column as a bcrypt hash.
 func marshalUserSettings(u *users.User) ([]byte, error) {
-	// Build a map of the NonAdminEditable struct fields
 	m := map[string]interface{}{}
 	v := reflect.ValueOf(u.NonAdminEditable)
 	t := v.Type()
@@ -246,15 +255,27 @@ func marshalUserSettings(u *users.User) ([]byte, error) {
 		if key == "" || key == "-" {
 			key = field.Name
 		}
+		// Password lives in the `password` column — never store in settings JSONB
+		if key == "password" {
+			continue
+		}
 		m[key] = v.Field(i).Interface()
 	}
 	return json.Marshal(m)
 }
 
-// unmarshalUserSettings deserializes JSONB settings back into NonAdminEditable fields.
+// unmarshalUserSettings deserializes JSONB settings back into NonAdminEditable fields,
+// then restores the bcrypt hash from the dedicated password column.
 func unmarshalUserSettings(data []byte, u *users.User) error {
 	if len(data) == 0 {
 		return nil
 	}
-	return json.Unmarshal(data, &u.NonAdminEditable)
+	// Save the bcrypt hash before unmarshaling — the settings JSONB must not overwrite it
+	savedPassword := u.Password
+	if err := json.Unmarshal(data, &u.NonAdminEditable); err != nil {
+		return err
+	}
+	// Restore the hashed password from the password column
+	u.Password = savedPassword
+	return nil
 }
