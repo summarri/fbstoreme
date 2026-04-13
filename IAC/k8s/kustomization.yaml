@@ -18,3 +18,4 @@ resources:
   - storageclass.yaml
   - pvc.yaml
   - service.yaml
+  - ingress.yaml

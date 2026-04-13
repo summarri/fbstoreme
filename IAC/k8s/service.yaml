@@ -1,7 +1,5 @@
-# NodePort service — exposes the app directly on the EC2 node's public IP.
-# No ALB/Ingress during the 15-day learning phase to avoid ~$16/mo ALB cost.
-# Access: http://<NODE_PUBLIC_IP>:30080
-# Get node IP: kubectl get nodes -o wide
+# ClusterIP — nginx-ingress handles all external traffic via hostNetwork on ports 80/443.
+# The pod is only reachable internally; nginx routes inbound requests to this service.
 apiVersion: v1
 kind: Service
 metadata:
@@ -10,7 +8,7 @@ metadata:
   labels:
     app: filebrowser
 spec:
-  type: NodePort
+  type: ClusterIP
   selector:
     app: filebrowser
   ports:
@@ -18,4 +16,3 @@ spec:
       protocol: TCP
       port: 80
       targetPort: 80
-      nodePort: 30080

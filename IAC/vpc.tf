@@ -77,11 +77,21 @@ resource "aws_security_group" "eks_nodes" {
     self        = true
   }
 
-  # NodePort range — direct access to app during learning phase (no ALB)
+  # HTTP — nginx-ingress hostNetwork binds directly to port 80
+  # Also used by Let's Encrypt HTTP-01 ACME challenge
   ingress {
-    description = "NodePort services"
-    from_port   = 30000
-    to_port     = 32767
+    description = "HTTP"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  # HTTPS — nginx-ingress hostNetwork binds directly to port 443
+  ingress {
+    description = "HTTPS"
+    from_port   = 443
+    to_port     = 443
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }

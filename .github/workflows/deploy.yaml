@@ -96,6 +96,14 @@ jobs:
           echo "ECR_REPOSITORY_URL=${{ steps.ecr-login.outputs.registry }}/${{ env.ECR_REPOSITORY }}" >> "$GITHUB_ENV"
           echo "IMAGE_TAG=${{ github.sha }}" >> "$GITHUB_ENV"
 
+      - name: Fetch alert email for ClusterIssuer
+        run: |
+          ALERT_EMAIL=$(aws sns list-subscriptions-by-topic \
+            --topic-arn $(aws sns list-topics --query 'Topics[0].TopicArn' --output text --region ${{ env.AWS_REGION }}) \
+            --region ${{ env.AWS_REGION }} \
+            --query 'Subscriptions[0].Endpoint' --output text)
+          echo "ALERT_EMAIL=${ALERT_EMAIL}" >> "$GITHUB_ENV"
+
       # ── Configure kubectl ────────────────────────────────────────────────────
       - name: Update kubeconfig
         run: |
@@ -103,15 +111,48 @@ jobs:
             --region ${{ env.AWS_REGION }} \
             --name ${{ env.EKS_CLUSTER_NAME }}
 
+      # ── Install cert-manager ─────────────────────────────────────────────────
+      # Idempotent — safe to re-run on every deploy.
+      - name: Install cert-manager
+        run: |
+          kubectl apply -f https://github.com/cert-manager/cert-manager/releases/latest/download/cert-manager.yaml
+          kubectl rollout status deployment/cert-manager -n cert-manager --timeout=120s
+          kubectl rollout status deployment/cert-manager-webhook -n cert-manager --timeout=120s
+
+      # ── Install nginx-ingress with hostNetwork ───────────────────────────────
+      # hostNetwork=true binds nginx directly to node ports 80 and 443.
+      # This avoids needing an ALB or changing the NodePort range.
+      # Service type is changed to ClusterIP — external access is via hostNetwork.
+      - name: Install nginx-ingress
+        run: |
+          kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.12.1/deploy/static/provider/baremetal/deploy.yaml
+          # Patch to use hostNetwork so nginx binds to node ports 80 and 443 directly
+          kubectl patch deployment ingress-nginx-controller \
+            -n ingress-nginx \
+            --type=json \
+            -p='[
+              {"op":"add","path":"/spec/template/spec/hostNetwork","value":true},
+              {"op":"add","path":"/spec/template/spec/dnsPolicy","value":"ClusterFirstWithHostNet"}
+            ]'
+          # Change service to ClusterIP — hostNetwork handles external access
+          kubectl patch svc ingress-nginx-controller \
+            -n ingress-nginx \
+            -p '{"spec":{"type":"ClusterIP"}}'
+          kubectl rollout status deployment/ingress-nginx-controller -n ingress-nginx --timeout=120s
+
       # ── Apply Kubernetes Manifests ───────────────────────────────────────────
       # Order matters:
-      #   1. Static resources (Namespace, StorageClass, PVC, Service)
-      #   2. Config Secret (has POSTGRES_URL — must exist before pod starts)
-      #   3. ServiceAccount (has IRSA annotation — must exist before pod starts)
-      #   4. StatefulSet (references all of the above)
+      #   1. Static resources (Namespace, StorageClass, PVC, Service, Ingress)
+      #   2. ClusterIssuer (cert-manager must be ready first)
+      #   3. Config Secret (POSTGRES_URL — must exist before pod starts)
+      #   4. ServiceAccount (IRSA annotation — must exist before pod starts)
+      #   5. StatefulSet (references all of the above)
 
       - name: Apply static manifests
         run: kubectl apply -k IAC/k8s/
+
+      - name: Apply ClusterIssuer
+        run: envsubst < IAC/k8s/clusterissuer.yaml | kubectl apply -f -
 
       - name: Apply config Secret
         run: envsubst < IAC/k8s/configsecret.template.yaml | kubectl apply -f -
@@ -135,6 +176,8 @@ jobs:
           NODE_IP=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="ExternalIP")].address}')
           echo ""
           echo "App deployed successfully."
-          echo "Access: http://${NODE_IP}:30080"
+          echo "URL: https://storeme.cloudfabric.dev"
+          echo "Node IP: ${NODE_IP}"
           echo ""
-          echo "DNS: Point storeme.cloudfabric.dev A record -> ${NODE_IP}"
+          echo "TLS cert provisioning takes ~60s after first deploy."
+          echo "Check cert: kubectl get certificate -n filebrowser"

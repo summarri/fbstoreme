@@ -1,0 +1,30 @@
+# Ingress — nginx-ingress routes HTTPS traffic to the filebrowser ClusterIP service.
+# cert-manager automatically provisions and renews the TLS cert via Let's Encrypt.
+# proxy-body-size: "0" disables the 1MB upload limit — required for large file uploads.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: filebrowser
+  namespace: filebrowser
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - storeme.cloudfabric.dev
+      secretName: filebrowser-tls
+  rules:
+    - host: storeme.cloudfabric.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: filebrowser
+                port:
+                  number: 80
