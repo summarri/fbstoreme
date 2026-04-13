@@ -96,13 +96,9 @@ jobs:
           echo "ECR_REPOSITORY_URL=${{ steps.ecr-login.outputs.registry }}/${{ env.ECR_REPOSITORY }}" >> "$GITHUB_ENV"
           echo "IMAGE_TAG=${{ github.sha }}" >> "$GITHUB_ENV"
 
-      - name: Fetch alert email for ClusterIssuer
+      - name: Set alert email for ClusterIssuer
         run: |
-          ALERT_EMAIL=$(aws sns list-subscriptions-by-topic \
-            --topic-arn $(aws sns list-topics --query 'Topics[0].TopicArn' --output text --region ${{ env.AWS_REGION }}) \
-            --region ${{ env.AWS_REGION }} \
-            --query 'Subscriptions[0].Endpoint' --output text)
-          echo "ALERT_EMAIL=${ALERT_EMAIL}" >> "$GITHUB_ENV"
+          echo "ALERT_EMAIL=${{ vars.ALERT_EMAIL }}" >> "$GITHUB_ENV"
 
       # ── Configure kubectl ────────────────────────────────────────────────────
       - name: Update kubeconfig
