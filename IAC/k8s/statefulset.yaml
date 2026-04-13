@@ -54,6 +54,10 @@ spec:
               mountPath: /home/filebrowser/data/config.yaml
               subPath: config.yaml
               readOnly: true
+            # emptyDir for tmp — always fresh on pod start, prevents SQLite lock
+            # files from persisting across crashes (index_all.db, -wal, -shm)
+            - name: tmp
+              mountPath: /home/filebrowser/tmp
           resources:
             requests:
               cpu: 100m
@@ -85,3 +89,5 @@ spec:
         - name: config
           secret:
             secretName: filebrowser-config
+        - name: tmp
+          emptyDir: {}
