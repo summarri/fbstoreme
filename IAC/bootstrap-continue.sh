@@ -17,7 +17,7 @@ echo "=== Bootstrap continuation starting $(date) ==="
 
 # ── Install k3s (skip if already installed) ──────────────────────────────────
 # Uncomment if running on a fresh instance where k3s has not been installed yet.
-# curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server --write-kubeconfig-mode=644 --disable=servicelb" sh -
+# curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server --write-kubeconfig-mode=644" sh -
 
 # ── Wait for k3s ─────────────────────────────────────────────────────────────
 echo "Waiting for k3s node Ready..."
@@ -179,6 +179,7 @@ data:
       methods:
         password:
           enabled: true
+          signup: true
     userDefaults:
       darkMode: true
       viewMode: "normal"

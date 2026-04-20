@@ -40,8 +40,7 @@ chmod 755 /data /srv
 
 # ─── Install k3s (Traefik enabled for ingress + ACME) ───────────────────────
 curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server \
-  --write-kubeconfig-mode=644 \
-  --disable=servicelb" sh -
+  --write-kubeconfig-mode=644" sh -
 
 # Wait for k3s to be ready
 until kubectl --kubeconfig /etc/rancher/k3s/k3s.yaml get nodes 2>/dev/null | grep -q ' Ready'; do
