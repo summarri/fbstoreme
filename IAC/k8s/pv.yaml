@@ -1,0 +1,29 @@
+# Static PersistentVolumes backed by EBS-mounted host directories.
+# /data is mounted from the 10GB EBS data volume.
+# /srv  is mounted from the 20GB EBS userfiles volume.
+# storageClassName: "" = static binding; no StorageClass provisioner involved.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: filebrowser-data
+spec:
+  storageClassName: ""
+  capacity:
+    storage: 8Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  hostPath:
+    path: /data/filebrowser
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: filebrowser-userfiles
+spec:
+  storageClassName: ""
+  capacity:
+    storage: 18Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  hostPath:
+    path: /srv/files

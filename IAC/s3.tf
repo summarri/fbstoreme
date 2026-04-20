@@ -43,6 +43,10 @@ resource "aws_s3_bucket_lifecycle_configuration" "userfiles" {
     id     = "transition-old-files"
     status = "Enabled"
 
+    filter {
+      prefix = ""
+    }
+
     # Move to cheaper storage class after 90 days
     transition {
       days          = 90

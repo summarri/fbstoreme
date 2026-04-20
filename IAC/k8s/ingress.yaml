@@ -1,22 +1,21 @@
-# Ingress — nginx-ingress routes HTTPS traffic to the filebrowser ClusterIP service.
-# cert-manager automatically provisions and renews the TLS cert via Let's Encrypt.
-# proxy-body-size: "0" disables the 1MB upload limit — required for large file uploads.
+# Traefik Ingress — k3s ships Traefik as the default ingress controller.
+# Traefik handles HTTPS termination and auto-renews Let's Encrypt certs via ACME.
+# The HelmChartConfig in userdata.sh.tpl configures the letsencrypt certresolver.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: filebrowser
   namespace: filebrowser
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
-    nginx.ingress.kubernetes.io/proxy-body-size: "0"
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
+    # No upload size limit — required for large file uploads
+    traefik.ingress.kubernetes.io/buffering: |
+      maxRequestBodyBytes: 0
+      memRequestBodyBytes: 0
 spec:
-  ingressClassName: nginx
-  tls:
-    - hosts:
-        - storeme.cloudfabric.dev
-      secretName: filebrowser-tls
+  ingressClassName: traefik
   rules:
     - host: storeme.cloudfabric.dev
       http:

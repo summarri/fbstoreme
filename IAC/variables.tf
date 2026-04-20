@@ -24,55 +24,30 @@ variable "vpc_cidr" {
   default     = "10.0.0.0/16"
 }
 
-# ─── EKS ────────────────────────────────────────────────────────────────────
+# ─── EC2 / k3s ──────────────────────────────────────────────────────────────
 
-variable "eks_cluster_name" {
-  description = "EKS cluster name"
+variable "ec2_instance_type" {
+  description = "EC2 instance type for the k3s node"
   type        = string
-  default     = "storeme-cluster"
+  default     = "t3.small"
 }
 
-variable "eks_cluster_version" {
-  description = "Kubernetes version for EKS cluster"
-  type        = string
-  default     = "1.32"
+variable "ec2_data_volume_size" {
+  description = "EBS data volume size in GB (bolt DB, sidecars)"
+  type        = number
+  default     = 10
 }
 
-variable "eks_node_instance_type" {
-  description = "EC2 instance type for EKS worker nodes"
-  type        = string
-  default     = "t3.medium"
-}
-
-# ─── RDS ────────────────────────────────────────────────────────────────────
-
-variable "rds_instance_class" {
-  description = "RDS instance class"
-  type        = string
-  default     = "db.t3.micro"
-}
-
-variable "rds_db_name" {
-  description = "PostgreSQL database name"
-  type        = string
-  default     = "filebrowser"
-}
-
-variable "rds_username" {
-  description = "PostgreSQL master username — cannot be: admin, postgres, master, root, superuser"
-  type        = string
-  default     = "filebrowser"
-
-  validation {
-    condition     = !contains(["admin", "postgres", "master", "root", "superuser"], var.rds_username)
-    error_message = "RDS master username cannot be a reserved word (admin, postgres, master, root, superuser)."
-  }
-}
-
-variable "rds_allocated_storage" {
-  description = "RDS allocated storage in GB"
+variable "ec2_userfiles_volume_size" {
+  description = "EBS userfiles volume size in GB (user uploads)"
   type        = number
   default     = 20
+}
+
+variable "domain_name" {
+  description = "Public domain name for the app (used in Traefik Ingress and ACME)"
+  type        = string
+  default     = "storeme.cloudfabric.dev"
 }
 
 # ─── Budget & Alerts ────────────────────────────────────────────────────────
@@ -80,7 +55,7 @@ variable "rds_allocated_storage" {
 variable "budget_limit_amount" {
   description = "Budget limit in USD — auto-destroy triggers at 100% of this value"
   type        = string
-  default     = "45"
+  default     = "30"
 }
 
 variable "alert_email" {

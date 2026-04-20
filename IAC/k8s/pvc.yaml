@@ -1,29 +1,25 @@
-# data-pvc: SQLite index cache database (/home/filebrowser/data/database.db)
-# Small volume — SQLite is for indexing only, not user files.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: filebrowser-data
   namespace: filebrowser
 spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: ebs-gp3
+  storageClassName: ""
+  volumeName: filebrowser-data
+  accessModes: [ReadWriteOnce]
   resources:
     requests:
-      storage: 1Gi
+      storage: 8Gi
 ---
-# userfiles-pvc: User-uploaded files (images, videos, documents)
-# Increase storage size here as needed before applying.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: filebrowser-userfiles
   namespace: filebrowser
 spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: ebs-gp3
+  storageClassName: ""
+  volumeName: filebrowser-userfiles
+  accessModes: [ReadWriteOnce]
   resources:
     requests:
-      storage: 20Gi
+      storage: 18Gi

@@ -1,13 +1,9 @@
 # Apply all static manifests with: kubectl apply -k IAC/k8s/
 #
-# NOTE: configsecret.template.yaml is NOT listed here — it contains ${POSTGRES_URL}
-# and must be processed by CI/CD via envsubst before applying separately.
-#
-# Deployment order:
-#   1. envsubst < configsecret.template.yaml | kubectl apply -f -   (Secret with config)
-#   2. envsubst < serviceaccount.yaml | kubectl apply -f -           (IRSA annotation)
-#   3. kubectl apply -k .                                             (everything else)
-#   4. envsubst < statefulset.yaml | kubectl apply -f -              (app with image tag)
+# Deployment order (CI/CD deploy script):
+#   1. kubectl apply -f configsecret.template.yaml   (ConfigMap with config.yaml)
+#   2. kubectl apply -k .                             (everything else)
+#   3. envsubst < statefulset.yaml | kubectl apply -f -   (app with image tag)
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
@@ -15,7 +11,7 @@ namespace: filebrowser
 
 resources:
   - namespace.yaml
-  - storageclass.yaml
+  - pv.yaml
   - pvc.yaml
   - service.yaml
   - ingress.yaml

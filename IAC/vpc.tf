@@ -1,7 +1,6 @@
 # ─── VPC ────────────────────────────────────────────────────────────────────
-# Public subnets only — no NAT Gateway to stay within $50 budget.
-# EKS nodes receive public IPs but are protected by security groups.
-# EKS requires subnets in at least 2 AZs.
+# Single public subnet in ap-southeast-1a.
+# EC2 instance gets a public IP + Elastic IP for a stable address.
 
 locals {
   azs            = ["${var.aws_region}a", "${var.aws_region}b"]
@@ -14,7 +13,7 @@ resource "aws_vpc" "main" {
   enable_dns_support   = true
 
   tags = {
-    Name = "fbstoreme_vpc"
+    Name = "${var.project}-vpc"
   }
 }
 
@@ -32,13 +31,10 @@ resource "aws_subnet" "public" {
   cidr_block        = local.public_subnets[count.index]
   availability_zone = local.azs[count.index]
 
-  # Nodes need public IPs to pull from ECR without NAT Gateway
   map_public_ip_on_launch = true
 
   tags = {
-    Name                                            = "${var.project}-public-${local.azs[count.index]}"
-    "kubernetes.io/cluster/${var.eks_cluster_name}" = "shared"
-    "kubernetes.io/role/elb"                        = "1"
+    Name = "${var.project}-public-${local.azs[count.index]}"
   }
 }
 
@@ -61,24 +57,14 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
-# ─── Security Groups ────────────────────────────────────────────────────────
+# ─── Security Group: EC2 app node ───────────────────────────────────────────
 
-resource "aws_security_group" "eks_nodes" {
-  name        = "${var.project}-eks-nodes"
-  description = "Security group for EKS worker nodes"
+resource "aws_security_group" "app" {
+  name        = "${var.project}-app"
+  description = "Security group for k3s EC2 instance"
   vpc_id      = aws_vpc.main.id
 
-  # Node-to-node communication (required for pod networking)
-  ingress {
-    description = "Node to node all traffic"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    self        = true
-  }
-
-  # HTTP — nginx-ingress hostNetwork binds directly to port 80
-  # Also used by Let's Encrypt HTTP-01 ACME challenge
+  # HTTP — Traefik redirects to HTTPS; also needed for ACME HTTP-01 challenge
   ingress {
     description = "HTTP"
     from_port   = 80
@@ -87,22 +73,13 @@ resource "aws_security_group" "eks_nodes" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
-  # HTTPS — nginx-ingress hostNetwork binds directly to port 443
+  # HTTPS — Traefik TLS termination
   ingress {
     description = "HTTPS"
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  # kubelet — EKS control plane needs this to reach nodes
-  ingress {
-    description = "kubelet from control plane"
-    from_port   = 10250
-    to_port     = 10250
-    protocol    = "tcp"
-    cidr_blocks = [var.vpc_cidr]
   }
 
   egress {
@@ -114,31 +91,6 @@ resource "aws_security_group" "eks_nodes" {
   }
 
   tags = {
-    Name = "${var.project}-eks-nodes-sg"
-  }
-}
-
-resource "aws_security_group" "rds" {
-  name        = "${var.project}-rds"
-  description = "Security group for RDS PostgreSQL - only accepts connections from EKS nodes"
-  vpc_id      = aws_vpc.main.id
-
-  ingress {
-    description     = "PostgreSQL from EKS nodes only"
-    from_port       = 5432
-    to_port         = 5432
-    protocol        = "tcp"
-    security_groups = [aws_security_group.eks_nodes.id]
-  }
-
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  tags = {
-    Name = "${var.project}-rds-sg"
+    Name = "${var.project}-app-sg"
   }
 }

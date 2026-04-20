@@ -1,6 +1,4 @@
 # ${ECR_REPOSITORY_URL} and ${IMAGE_TAG} are substituted by CI/CD before apply.
-# StatefulSet is used (over Deployment) because EBS volumes are ReadWriteOnce
-# and need stable pod identity for proper volume attachment.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -19,15 +17,9 @@ spec:
       labels:
         app: filebrowser
     spec:
-      serviceAccountName: filebrowser
-      # Pin pod to ap-southeast-1b — matches where EBS volumes are provisioned.
-      # Prevents AZ mismatch when node group recycles and lands in a different AZ.
-      nodeSelector:
-        topology.kubernetes.io/zone: ap-southeast-1b
       securityContext:
-        runAsUser: 1000
-        runAsGroup: 1000
-        fsGroup: 1000
+        runAsUser: 0   # root required to read EBS-mounted hostPath dirs
+        fsGroup: 0
       containers:
         - name: filebrowser
           image: ${ECR_REPOSITORY_URL}:${IMAGE_TAG}
@@ -36,28 +28,21 @@ spec:
               containerPort: 80
               protocol: TCP
           env:
-            # Override Dockerfile defaults to be explicit — both point into the EBS-backed data volume.
             - name: FILEBROWSER_CONFIG
-              value: /home/filebrowser/data/config.yaml
+              value: /data/config.yaml
             - name: FILEBROWSER_DATABASE
-              value: /home/filebrowser/data/database.db
+              value: /data/database.db
           volumeMounts:
-            # EBS volume for SQLite index database
             - name: data
-              mountPath: /home/filebrowser/data
-            # EBS volume for user-uploaded files
+              mountPath: /data
             - name: userfiles
-              mountPath: /home/filebrowser/userfiles
-            # Config Secret overlaid as a single file on top of the data volume.
-            # subPath ensures only config.yaml is mounted, not the full Secret directory.
+              mountPath: /srv
             - name: config
-              mountPath: /home/filebrowser/data/config.yaml
+              mountPath: /data/config.yaml
               subPath: config.yaml
               readOnly: true
-            # emptyDir for tmp — always fresh on pod start, prevents SQLite lock
-            # files from persisting across crashes (index_all.db, -wal, -shm)
             - name: tmp
-              mountPath: /home/filebrowser/tmp
+              mountPath: /tmp
           resources:
             requests:
               cpu: 100m
@@ -87,7 +72,7 @@ spec:
           persistentVolumeClaim:
             claimName: filebrowser-userfiles
         - name: config
-          secret:
-            secretName: filebrowser-config
+          configMap:
+            name: filebrowser-config
         - name: tmp
           emptyDir: {}

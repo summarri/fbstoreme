@@ -2,7 +2,6 @@
 
 resource "aws_sns_topic" "alerts" {
   name = "${var.project}-alerts"
-  # kms_master_key_id omitted - SNS with KMS also requires key policy changes
 
   tags = {
     Name = "${var.project}-alerts"
@@ -17,22 +16,9 @@ resource "aws_sns_topic_subscription" "email" {
 
 # ─── CloudWatch Log Groups ──────────────────────────────────────────────────
 
-# EKS control plane logs
-resource "aws_cloudwatch_log_group" "eks" {
-  name              = "/aws/eks/${var.eks_cluster_name}/cluster"
-  retention_in_days = 7 # keep low for cost - learning environment
-  # kms_key_id omitted - uses CloudWatch default AWS-managed key.
-  # Using a CMK requires a key policy granting logs.amazonaws.com access,
-  # which adds complexity not needed for the learning phase.
-
-  tags = {
-    Name = "${var.project}-eks-logs"
-  }
-}
-
-# FileBrowser application logs (pod stdout/stderr)
+# App logs — EC2 instance system journal (via CloudWatch agent on k3s node)
 resource "aws_cloudwatch_log_group" "app" {
-  name              = "/eks/${var.project}/filebrowser"
+  name              = "/ec2/${var.project}/filebrowser"
   retention_in_days = 7
 
   tags = {
@@ -40,7 +26,6 @@ resource "aws_cloudwatch_log_group" "app" {
   }
 }
 
-# Lambda function logs
 resource "aws_cloudwatch_log_group" "lambda_auto_off" {
   name              = "/aws/lambda/${var.project}-auto-off"
   retention_in_days = 7
@@ -53,57 +38,10 @@ resource "aws_cloudwatch_log_group" "lambda_auto_destroy" {
 
 # ─── CloudWatch Alarms ──────────────────────────────────────────────────────
 
-# RDS CPU — alert if DB is unexpectedly high (could indicate runaway query)
-resource "aws_cloudwatch_metric_alarm" "rds_cpu" {
-  alarm_name          = "${var.project}-rds-cpu-high"
-  alarm_description   = "RDS CPU above 80% for 5 minutes"
-  namespace           = "AWS/RDS"
-  metric_name         = "CPUUtilization"
-  statistic           = "Average"
-  period              = 300
-  evaluation_periods  = 1
-  threshold           = 80
-  comparison_operator = "GreaterThanThreshold"
-
-  dimensions = {
-    DBInstanceIdentifier = aws_db_instance.main.identifier
-  }
-
-  alarm_actions = [aws_sns_topic.alerts.arn]
-  ok_actions    = [aws_sns_topic.alerts.arn]
-
-  tags = {
-    Name = "${var.project}-rds-cpu-alarm"
-  }
-}
-
-# RDS running outside scheduled hours — safety net for unexpected auto-start
-resource "aws_cloudwatch_metric_alarm" "rds_unexpected_run" {
-  alarm_name          = "${var.project}-rds-unexpected-run"
-  alarm_description   = "RDS has active connections outside expected hours - may have auto-started"
-  namespace           = "AWS/RDS"
-  metric_name         = "DatabaseConnections"
-  statistic           = "Sum"
-  period              = 300
-  evaluation_periods  = 3
-  threshold           = 0
-  comparison_operator = "GreaterThanThreshold"
-
-  dimensions = {
-    DBInstanceIdentifier = aws_db_instance.main.identifier
-  }
-
-  alarm_actions = [aws_sns_topic.alerts.arn]
-
-  tags = {
-    Name = "${var.project}-rds-unexpected-alarm"
-  }
-}
-
-# EKS node CPU — alert if node is under unexpected load
-resource "aws_cloudwatch_metric_alarm" "node_cpu" {
-  alarm_name          = "${var.project}-node-cpu-high"
-  alarm_description   = "EKS node CPU above 85% for 10 minutes"
+# EC2 CPU — alert if instance is under sustained high load
+resource "aws_cloudwatch_metric_alarm" "ec2_cpu" {
+  alarm_name          = "${var.project}-ec2-cpu-high"
+  alarm_description   = "EC2 CPU above 85% for 10 minutes"
   namespace           = "AWS/EC2"
   metric_name         = "CPUUtilization"
   statistic           = "Average"
@@ -113,12 +51,78 @@ resource "aws_cloudwatch_metric_alarm" "node_cpu" {
   comparison_operator = "GreaterThanThreshold"
 
   dimensions = {
-    AutoScalingGroupName = "${var.project}-nodes"
+    InstanceId = aws_instance.app.id
+  }
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+  ok_actions    = [aws_sns_topic.alerts.arn]
+
+  tags = {
+    Name = "${var.project}-ec2-cpu-alarm"
+  }
+}
+
+# Inactivity alarm — hibernate after 30 minutes of no traffic
+# Uses NetworkIn < 50KB per 5-minute period × 6 periods (30 min).
+# Background traffic (SSM, k3s internals) stays well below this threshold.
+resource "aws_cloudwatch_metric_alarm" "ec2_inactivity" {
+  alarm_name          = "${var.project}-ec2-inactivity"
+  alarm_description   = "No HTTP traffic for 30 minutes — hibernate EC2"
+  namespace           = "AWS/EC2"
+  metric_name         = "NetworkIn"
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 6
+  threshold           = 50000
+  comparison_operator = "LessThanThreshold"
+
+  dimensions = {
+    InstanceId = aws_instance.app.id
+  }
+
+  alarm_actions             = [aws_sns_topic.inactivity_trigger.arn]
+  insufficient_data_actions = []
+  ok_actions                = []
+
+  tags = {
+    Name = "${var.project}-inactivity-alarm"
+  }
+}
+
+# Dedicated SNS topic for inactivity → Lambda trigger (no email subscription)
+resource "aws_sns_topic" "inactivity_trigger" {
+  name = "${var.project}-inactivity-trigger"
+
+  tags = {
+    Name = "${var.project}-inactivity-trigger"
+  }
+}
+
+resource "aws_sns_topic_subscription" "inactivity_auto_off" {
+  topic_arn = aws_sns_topic.inactivity_trigger.arn
+  protocol  = "lambda"
+  endpoint  = aws_lambda_function.auto_off.arn
+}
+
+# EC2 StatusCheck — alert on instance or system health failures
+resource "aws_cloudwatch_metric_alarm" "ec2_status" {
+  alarm_name          = "${var.project}-ec2-status"
+  alarm_description   = "EC2 instance or system status check failed"
+  namespace           = "AWS/EC2"
+  metric_name         = "StatusCheckFailed"
+  statistic           = "Maximum"
+  period              = 60
+  evaluation_periods  = 2
+  threshold           = 0
+  comparison_operator = "GreaterThanThreshold"
+
+  dimensions = {
+    InstanceId = aws_instance.app.id
   }
 
   alarm_actions = [aws_sns_topic.alerts.arn]
 
   tags = {
-    Name = "${var.project}-node-cpu-alarm"
+    Name = "${var.project}-ec2-status-alarm"
   }
 }

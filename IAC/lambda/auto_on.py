@@ -1,61 +1,41 @@
 """
 Lambda: auto_on
-Triggered by: EventBridge Scheduler (daily) OR manual invocation from AWS Console.
-Action: Start RDS instance and scale EKS node group to 1.
+Triggered by: Manual invocation from AWS Console.
+Action: Start the EC2 instance (or resume from hibernate).
 
-Note: RDS takes ~2-3 minutes to become available after start.
-      EKS node takes ~2-3 minutes to join the cluster after EC2 boots.
-      Allow ~5 minutes after triggering before the app is reachable.
+Note: If instance was hibernated: resumes in ~25 seconds (memory restored).
+      If instance was cold-stopped: boots in ~90 seconds (full OS + k3s start).
+      start_instances works the same way for both; AWS handles the distinction.
 """
 
 import os
 import boto3
 import logging
-import time
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
-CLUSTER_NAME    = os.environ["EKS_CLUSTER_NAME"]
-NODE_GROUP_NAME = os.environ["EKS_NODE_GROUP_NAME"]
-DB_IDENTIFIER   = os.environ["RDS_IDENTIFIER"]
-SNS_TOPIC_ARN   = os.environ["SNS_TOPIC_ARN"]
+INSTANCE_ID   = os.environ["EC2_INSTANCE_ID"]
+SNS_TOPIC_ARN = os.environ["SNS_TOPIC_ARN"]
 
-eks = boto3.client("eks")
-rds = boto3.client("rds")
+ec2 = boto3.client("ec2")
 sns = boto3.client("sns")
 
 
-def start_rds():
-    """Start RDS instance if it is currently stopped."""
-    response = rds.describe_db_instances(DBInstanceIdentifier=DB_IDENTIFIER)
-    status = response["DBInstances"][0]["DBInstanceStatus"]
+def start_instance():
+    response = ec2.describe_instances(InstanceIds=[INSTANCE_ID])
+    state = response["Reservations"][0]["Instances"][0]["State"]["Name"]
 
-    if status == "stopped":
-        rds.start_db_instance(DBInstanceIdentifier=DB_IDENTIFIER)
-        logger.info("RDS %s start initiated.", DB_IDENTIFIER)
+    if state == "stopped":
+        ec2.start_instances(InstanceIds=[INSTANCE_ID])
+        logger.info("EC2 %s start initiated.", INSTANCE_ID)
         return "starting"
-    elif status == "available":
-        logger.info("RDS %s is already running.", DB_IDENTIFIER)
+    elif state == "running":
+        logger.info("EC2 %s is already running.", INSTANCE_ID)
         return "already_running"
     else:
-        logger.info("RDS %s is in state: %s — skipping.", DB_IDENTIFIER, status)
-        return status
-
-
-def scale_eks_to_one():
-    """Scale EKS node group desired count to 1."""
-    response = eks.update_nodegroup_config(
-        clusterName=CLUSTER_NAME,
-        nodegroupName=NODE_GROUP_NAME,
-        scalingConfig={
-            "desiredSize": 1,
-            "minSize": 0,
-            "maxSize": 1,
-        },
-    )
-    logger.info("EKS node group scaling to 1: %s", response["update"]["id"])
-    return response
+        logger.info("EC2 %s is in state: %s — skipping.", INSTANCE_ID, state)
+        return state
 
 
 def notify(message: str):
@@ -68,28 +48,19 @@ def notify(message: str):
 
 def handler(event, context):
     logger.info("Auto-on triggered. Event: %s", event)
-    results = {}
 
     try:
-        results["rds"] = start_rds()
+        ec2_state = start_instance()
     except Exception as e:
-        logger.error("Failed to start RDS: %s", e)
-        results["rds"] = f"ERROR: {e}"
-
-    try:
-        scale_eks_to_one()
-        results["eks"] = "scaling to 1"
-    except Exception as e:
-        logger.error("Failed to scale EKS: %s", e)
-        results["eks"] = f"ERROR: {e}"
+        logger.error("Failed to start EC2: %s", e)
+        ec2_state = f"ERROR: {e}"
 
     message = (
         f"Auto-on triggered.\n"
-        f"RDS {DB_IDENTIFIER}: {results.get('rds')}\n"
-        f"EKS node group: {results.get('eks')}\n"
-        f"Allow ~5 minutes for everything to be ready.\n"
+        f"EC2 {INSTANCE_ID}: {ec2_state}\n"
+        f"Allow ~3 minutes for the app to be ready.\n"
     )
     logger.info(message)
     notify(message)
 
-    return {"statusCode": 200, "body": results}
+    return {"statusCode": 200, "body": {"ec2": ec2_state}}
