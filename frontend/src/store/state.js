@@ -169,6 +169,16 @@ export const state = reactive({
     minWidth: 17, // in em
     maxWidth: 48, // in em
   },
+  commentsPanel: {
+    visible: false,
+    source: '',
+    path: '',
+  },
+  versionsDrawer: {
+    visible: false,
+    source: '',
+    path: '',
+  },
 });
 
 /**

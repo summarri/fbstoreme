@@ -3,8 +3,8 @@ server:
   baseURL:  "/"
   logging:
     - levels: "info|warning|error"
-  databaseType: "postgres"
-  postgresUrl: "postgres://filebrowser:filebrowser@postgres:5432/filebrowser?sslmode=disable"
+  databaseType: "bolt"
+  database: "/data/database.db"
   sources:
     - path: "/srv"
 userDefaults:

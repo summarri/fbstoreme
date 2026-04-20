@@ -1,73 +1,20 @@
 <template>
-  <div class="card headline-card">
-    <div v-if="isDataLoaded && shouldShowLogin" class="card-wrapper user-card">
-      <div v-if="settingsAllowed" class="inner-card user-card__profile">
-        <a href="/settings#profile-main" class="person-button action button"
-          @click.prevent="navigateTo('/settings', '#profile-main')"
-          @mouseenter="showTooltip($event, $t('index.settingsHover'))" @mouseleave="hideTooltip">
-          <i class="material-icons person-button__icon">person</i>
-          <span class="person-button__name">{{ user.username }}</span>
-          <i aria-label="settings" class="material-icons person-button__icon">settings</i>
-        </a>
-      </div>
-      <div v-else-if="user.username === 'anonymous' && shouldShowLogin" @click="navigateToLogin"
-        class="inner-card user-card__profile">
-        <button class="person-button action button">
-          <i class="material-symbols-outlined">login</i> {{ $t("general.login") }}
-        </button>
-      </div>
-      <div v-else-if="user.username !== 'anonymous'" class="inner-card user-card__profile">
-        <button class="person-button action button" type="button">
-          <i class="material-icons person-button__icon">person</i>
-          <span class="person-button__name">{{ user.username }}</span>
-        </button>
-      </div>
-
-      <div class="inner-card" v-if="canLogout" @click="logout">
-        <button aria-label="logout-button" class="logout-button action button"
-          @mouseenter="showTooltip($event, $t('general.logout'))" @mouseleave="hideTooltip">
-          <i class="material-icons">exit_to_app</i>
-        </button>
-      </div>
-    </div>
-
-    <div v-if="!disableQuickToggles" class="card-wrapper" @mouseleave="hideTooltip">
-      <div class="quick-toggles" :class="{ 'extra-padding': hasCreateOptions }">
-        <div class="clickable" :class="{ active: user?.singleClick }" @click="toggleClick"
-          @mouseenter="showTooltip($event, $t('index.toggleClick'))" @mouseleave="hideTooltip" v-if="!isInvalidShare">
-          <i class="material-icons">ads_click</i>
-        </div>
-        <div aria-label="Toggle Theme" v-if="darkModeTogglePossible" class="clickable"
-          :class="{ active: user?.darkMode }" @click="toggleDarkMode"
-          @mouseenter="showTooltip($event, $t('index.toggleDark'))" @mouseleave="hideTooltip">
-          <i class="material-icons">dark_mode</i>
-        </div>
-        <div class="clickable" :class="{ active: isStickySidebar }" @click="toggleSticky"
-          @mouseenter="showTooltip($event, $t('index.toggleSticky'))" @mouseleave="hideTooltip" v-if="!isMobile">
-          <i class="material-icons">push_pin</i>
-        </div>
-      </div>
-    </div>
-
-    <!-- Sidebar file actions -->
-    <transition v-if="shareInfo.shareType !== 'upload'" name="expand" @before-enter="beforeEnter" @enter="enter"
-      @leave="leave">
-      <div v-if="!hideSidebarFileActions && isListingView" class="card-wrapper">
-        <button @click="openContextMenu" aria-label="File-Actions" data-testid="file-actions-button" class="action file-actions">
-          <i class="material-icons">add</i>
-          {{ $t("sidebar.fileActions") }}
-        </button>
-      </div>
-    </transition>
-    <!-- Hidden marker for tests to detect when file actions should be available -->
-    <div v-if="isDataLoaded && isListingView && shareInfo.shareType !== 'upload'"
-         data-testid="file-actions-ready"
-         style="display: none;"
-         :data-hidden="hideSidebarFileActions">
-    </div>
+  <!-- File actions button (only when in listing view with permissions) -->
+  <div v-if="!hideSidebarFileActions && isListingView && shareInfo.shareType !== 'upload'" class="sg-file-actions">
+    <button @click="openContextMenu" aria-label="File-Actions" data-testid="file-actions-button"
+      class="action file-actions-btn">
+      <i class="material-icons">add</i>
+      {{ $t("sidebar.fileActions") }}
+    </button>
+  </div>
+  <!-- Hidden marker for tests -->
+  <div v-if="isDataLoaded && isListingView && shareInfo.shareType !== 'upload'"
+       data-testid="file-actions-ready"
+       style="display: none;"
+       :data-hidden="hideSidebarFileActions">
   </div>
 
-  <!-- Sidebar Links Component (replaces sources) -->
+  <!-- Sidebar Links (nav + storage) -->
   <SidebarLinks />
 </template>
 
@@ -326,6 +273,30 @@ export default {
 </script>
 
 <style>
+
+/* File actions button at top of sidebar content */
+.sg-file-actions {
+  margin-bottom: 0.5em;
+}
+
+.file-actions-btn {
+  display: flex !important;
+  align-items: center;
+  gap: 0.4em;
+  width: 100%;
+  padding: 0.5em 0.75em !important;
+  border-radius: 0.5em;
+  font-size: 0.9em;
+  font-weight: 500;
+  background: var(--primaryColor) !important;
+  color: #fff !important;
+  border: none;
+  cursor: pointer;
+  justify-content: center;
+}
+
+.file-actions-btn i { font-size: 1.1em; padding: 0 !important; }
+.file-actions-btn:hover { opacity: 0.9; box-shadow: none !important; transform: none !important; }
 
 .user-card {
   flex-direction: row !important;

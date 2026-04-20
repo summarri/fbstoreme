@@ -1,8 +1,10 @@
-name: Deploy to EKS
+name: Deploy to k3s EC2
 
-# Triggers on push to main — runs after existing CI (main.yaml) completes.
-# Requires one GitHub secret: AWS_ROLE_ARN
-#   Value: terraform output -raw github_actions_role_arn
+# Triggers on push to main.
+# Requires GitHub secrets:
+#   AWS_ROLE_ARN   = terraform output -raw github_actions_role_arn
+# Requires GitHub variables:
+#   EC2_INSTANCE_ID = terraform output -raw instance_id
 on:
   push:
     branches:
@@ -14,7 +16,6 @@ permissions:
 
 env:
   AWS_REGION: ap-southeast-1
-  EKS_CLUSTER_NAME: fbstoreme-cluster
   ECR_REPOSITORY: filebrowser/app
 
 jobs:
@@ -28,7 +29,6 @@ jobs:
         uses: actions/checkout@v4
 
       # ── AWS Auth (OIDC — no static keys) ────────────────────────────────────
-      # AWS_ROLE_ARN secret = terraform output -raw github_actions_role_arn
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -60,120 +60,78 @@ jobs:
           cache-from: type=registry,ref=${{ steps.ecr-login.outputs.registry }}/${{ env.ECR_REPOSITORY }}:latest
           cache-to: type=inline
 
-      # ── Fetch dynamic values from AWS ────────────────────────────────────────
-      - name: Fetch postgres URL from Secrets Manager
-        run: |
-          SECRET=$(aws secretsmanager get-secret-value \
-            --secret-id fbstoreme/postgres \
-            --query SecretString \
-            --output text)
-          # Extract individual fields — password may contain special chars
-          # that break URL parsing if not percent-encoded
-          DB_HOST=$(echo "$SECRET" | jq -r '.host')
-          DB_PORT=$(echo "$SECRET" | jq -r '.port')
-          DB_NAME=$(echo "$SECRET" | jq -r '.dbname')
-          DB_USER=$(echo "$SECRET" | jq -r '.username')
-          DB_PASS=$(echo "$SECRET" | jq -r '.password')
-          # Percent-encode the password so special chars (!#$%&* etc) are URL-safe
-          DB_PASS_ENCODED=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=''))" "$DB_PASS")
-          POSTGRES_URL="postgres://${DB_USER}:${DB_PASS_ENCODED}@${DB_HOST}:${DB_PORT}/${DB_NAME}?sslmode=require"
-          # Mask both raw and encoded password so neither appears in logs
-          echo "::add-mask::$DB_PASS"
-          echo "::add-mask::$DB_PASS_ENCODED"
-          echo "::add-mask::$POSTGRES_URL"
-          echo "POSTGRES_URL=$POSTGRES_URL" >> "$GITHUB_ENV"
-
-      - name: Fetch IAM role ARN for pod IRSA
-        run: |
-          ROLE_ARN=$(aws iam get-role \
-            --role-name fbstoreme-filebrowser-pod-role \
-            --query 'Role.Arn' \
-            --output text)
-          echo "FILEBROWSER_POD_ROLE_ARN=$ROLE_ARN" >> "$GITHUB_ENV"
-
-      - name: Set ECR and image tag env vars
+      # ── Set env vars for manifest substitution ───────────────────────────────
+      - name: Set image env vars
         run: |
           echo "ECR_REPOSITORY_URL=${{ steps.ecr-login.outputs.registry }}/${{ env.ECR_REPOSITORY }}" >> "$GITHUB_ENV"
           echo "IMAGE_TAG=${{ github.sha }}" >> "$GITHUB_ENV"
 
-      - name: Set alert email for ClusterIssuer
+      # ── Deploy via SSM RunCommand ─────────────────────────────────────────────
+      # No kubeconfig or SSH keys needed — SSM agent on the instance handles auth.
+      # The script pulls the new image and performs a rolling update.
+      - name: Deploy to EC2 via SSM
         run: |
-          echo "ALERT_EMAIL=${{ vars.ALERT_EMAIL }}" >> "$GITHUB_ENV"
+          INSTANCE_ID="${{ vars.EC2_INSTANCE_ID }}"
+          IMAGE="${{ steps.ecr-login.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}"
 
-      # ── Configure kubectl ────────────────────────────────────────────────────
-      - name: Update kubeconfig
-        run: |
-          aws eks update-kubeconfig \
-            --region ${{ env.AWS_REGION }} \
-            --name ${{ env.EKS_CLUSTER_NAME }}
+          COMMAND_ID=$(aws ssm send-command \
+            --instance-ids "$INSTANCE_ID" \
+            --document-name "AWS-RunShellScript" \
+            --parameters "commands=[
+              \"export KUBECONFIG=/etc/rancher/k3s/k3s.yaml\",
+              \"ECR_REGISTRY=\$(echo '$IMAGE' | cut -d/ -f1)\",
+              \"aws ecr get-login-password --region ${{ env.AWS_REGION }} | docker login --username AWS --password-stdin \$ECR_REGISTRY\",
+              \"kubectl apply -f /opt/k8s/namespace.yaml\",
+              \"kubectl apply -f /opt/k8s/pv.yaml\",
+              \"kubectl apply -f /opt/k8s/pvc.yaml\",
+              \"kubectl apply -f /opt/k8s/configsecret.template.yaml\",
+              \"kubectl apply -f /opt/k8s/service.yaml\",
+              \"kubectl apply -f /opt/k8s/ingress.yaml\",
+              \"ECR_REPOSITORY_URL=\$(echo '$IMAGE' | cut -d: -f1) IMAGE_TAG=${{ github.sha }} envsubst < /opt/k8s/statefulset.yaml | kubectl apply -f -\",
+              \"kubectl rollout status statefulset/filebrowser -n filebrowser --timeout=300s\"
+            ]" \
+            --region "${{ env.AWS_REGION }}" \
+            --query "Command.CommandId" \
+            --output text)
 
-      # ── Install cert-manager ─────────────────────────────────────────────────
-      # Idempotent — safe to re-run on every deploy.
-      - name: Install cert-manager
-        run: |
-          kubectl apply -f https://github.com/cert-manager/cert-manager/releases/latest/download/cert-manager.yaml
-          kubectl rollout status deployment/cert-manager -n cert-manager --timeout=120s
-          kubectl rollout status deployment/cert-manager-webhook -n cert-manager --timeout=120s
+          echo "SSM Command ID: $COMMAND_ID"
 
-      # ── Install nginx-ingress with hostNetwork ───────────────────────────────
-      # hostNetwork=true binds nginx directly to node ports 80 and 443.
-      # This avoids needing an ALB or changing the NodePort range.
-      # Service type is changed to ClusterIP — external access is via hostNetwork.
-      - name: Install nginx-ingress
-        run: |
-          kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.12.1/deploy/static/provider/baremetal/deploy.yaml
-          # Patch to use hostNetwork so nginx binds to node ports 80 and 443 directly
-          kubectl patch deployment ingress-nginx-controller \
-            -n ingress-nginx \
-            --type=json \
-            -p='[
-              {"op":"add","path":"/spec/template/spec/hostNetwork","value":true},
-              {"op":"add","path":"/spec/template/spec/dnsPolicy","value":"ClusterFirstWithHostNet"}
-            ]'
-          # Change service to ClusterIP — hostNetwork handles external access
-          kubectl patch svc ingress-nginx-controller \
-            -n ingress-nginx \
-            -p '{"spec":{"type":"ClusterIP"}}'
-          kubectl rollout status deployment/ingress-nginx-controller -n ingress-nginx --timeout=120s
+          # Poll until the command completes (max 5 minutes)
+          for i in $(seq 1 30); do
+            sleep 10
+            STATUS=$(aws ssm get-command-invocation \
+              --command-id "$COMMAND_ID" \
+              --instance-id "$INSTANCE_ID" \
+              --region "${{ env.AWS_REGION }}" \
+              --query "Status" --output text 2>/dev/null || echo "Pending")
 
-      # ── Apply Kubernetes Manifests ───────────────────────────────────────────
-      # Order matters:
-      #   1. Static resources (Namespace, StorageClass, PVC, Service, Ingress)
-      #   2. ClusterIssuer (cert-manager must be ready first)
-      #   3. Config Secret (POSTGRES_URL — must exist before pod starts)
-      #   4. ServiceAccount (IRSA annotation — must exist before pod starts)
-      #   5. StatefulSet (references all of the above)
+            echo "Status: $STATUS"
 
-      - name: Apply static manifests
-        run: kubectl apply -k IAC/k8s/
-
-      - name: Apply ClusterIssuer
-        run: envsubst < IAC/k8s/clusterissuer.yaml | kubectl apply -f -
-
-      - name: Apply config Secret
-        run: envsubst < IAC/k8s/configsecret.template.yaml | kubectl apply -f -
-
-      - name: Apply ServiceAccount
-        run: envsubst < IAC/k8s/serviceaccount.yaml | kubectl apply -f -
-
-      - name: Deploy StatefulSet
-        run: envsubst < IAC/k8s/statefulset.yaml | kubectl apply -f -
-
-      # ── Wait for pod to be ready ─────────────────────────────────────────────
-      - name: Wait for rollout
-        run: |
-          kubectl rollout status statefulset/filebrowser \
-            --namespace filebrowser \
-            --timeout=300s
+            if [ "$STATUS" = "Success" ]; then
+              echo "Deploy succeeded."
+              aws ssm get-command-invocation \
+                --command-id "$COMMAND_ID" \
+                --instance-id "$INSTANCE_ID" \
+                --region "${{ env.AWS_REGION }}" \
+                --query "StandardOutputContent" --output text
+              break
+            elif [ "$STATUS" = "Failed" ] || [ "$STATUS" = "TimedOut" ] || [ "$STATUS" = "Cancelled" ]; then
+              echo "Deploy FAILED. Output:"
+              aws ssm get-command-invocation \
+                --command-id "$COMMAND_ID" \
+                --instance-id "$INSTANCE_ID" \
+                --region "${{ env.AWS_REGION }}" \
+                --query "[StandardOutputContent,StandardErrorContent]" --output text
+              exit 1
+            fi
+          done
 
       # ── Print access info ────────────────────────────────────────────────────
       - name: Print access URL
         run: |
-          NODE_IP=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="ExternalIP")].address}')
           echo ""
-          echo "App deployed successfully."
+          echo "Deployed: ${{ steps.ecr-login.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}"
           echo "URL: https://storeme.cloudfabric.dev"
-          echo "Node IP: ${NODE_IP}"
           echo ""
-          echo "TLS cert provisioning takes ~60s after first deploy."
-          echo "Check cert: kubectl get certificate -n filebrowser"
+          echo "DNS: point storeme.cloudfabric.dev A record -> 13.215.225.96"
+          echo "TLS cert auto-provisioned by Traefik ACME on first HTTPS request."

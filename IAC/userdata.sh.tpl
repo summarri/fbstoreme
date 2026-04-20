@@ -7,7 +7,7 @@ echo "=== StoreMe k3s bootstrap starting ==="
 # ─── System packages ────────────────────────────────────────────────────────
 dnf update -y
 dnf install -y aws-cli jq ec2-hibinit-agent
-systemctl enable ec2-hibinit-agent
+systemctl enable hibinit-agent || true
 
 # ─── Mount EBS volumes ───────────────────────────────────────────────────────
 # Wait for EBS volumes to appear (they can lag a few seconds after attach)

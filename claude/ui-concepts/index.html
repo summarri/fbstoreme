@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StoreMe UI Concepts</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', sans-serif; background: #0f0f0f; color: #fff; }
+  .nav { display: flex; gap: 12px; padding: 20px 40px; background: #1a1a1a; border-bottom: 1px solid #333; position: sticky; top: 0; z-index: 100; }
+  .nav button { padding: 8px 20px; border: 1px solid #444; background: transparent; color: #aaa; border-radius: 6px; cursor: pointer; font-size: 13px; transition: all .2s; }
+  .nav button.active { background: #6366f1; border-color: #6366f1; color: #fff; }
+  .nav button:hover { border-color: #6366f1; color: #fff; }
+  .nav h2 { color: #fff; line-height: 36px; margin-right: 20px; font-size: 16px; }
+  .section { display: none; }
+  .section.active { display: block; }
+  .concepts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 40px; }
+  .concept { background: #1a1a1a; border: 2px solid #333; border-radius: 12px; overflow: hidden; cursor: pointer; transition: all .2s; }
+  .concept:hover { border-color: #6366f1; transform: translateY(-2px); }
+  .concept.selected { border-color: #6366f1; box-shadow: 0 0 0 4px rgba(99,102,241,.2); }
+  .concept-label { padding: 16px; border-top: 1px solid #333; display: flex; justify-content: space-between; align-items: center; }
+  .concept-label h3 { font-size: 14px; font-weight: 600; }
+  .concept-label span { font-size: 12px; color: #888; }
+  .concept-label .tag { font-size: 11px; padding: 3px 8px; border-radius: 4px; background: #2a2a3a; color: #818cf8; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-bottom: 8px; }
+  .badge.new { background: #064e3b; color: #34d399; }
+  .badge.bold { background: #1e1b4b; color: #818cf8; }
+  .badge.minimal { background: #1c1917; color: #a8a29e; }
+  /* ─── Login Preview Frames ─── */
+  .preview { width: 100%; height: 320px; position: relative; overflow: hidden; }
+
+  /* Concept A — Glassmorphism */
+  .login-a { background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #1e3a5f 100%); display: flex; align-items: center; justify-content: center; }
+  .glass-card { background: rgba(255,255,255,.08); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,.15); border-radius: 16px; padding: 32px 28px; width: 260px; }
+  .glass-card .logo { width: 40px; height: 40px; background: linear-gradient(135deg,#6366f1,#8b5cf6); border-radius: 10px; margin: 0 auto 16px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .glass-card h2 { text-align: center; font-size: 16px; margin-bottom: 4px; }
+  .glass-card p { text-align: center; font-size: 11px; color: rgba(255,255,255,.5); margin-bottom: 20px; }
+  .glass-input { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); border-radius: 8px; padding: 8px 12px; width: 100%; color: #fff; font-size: 12px; margin-bottom: 10px; }
+  .glass-btn { width: 100%; padding: 9px; background: linear-gradient(135deg,#6366f1,#8b5cf6); border: none; border-radius: 8px; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .glass-bg-orb { position: absolute; border-radius: 50%; filter: blur(60px); opacity: .3; }
+
+  /* Concept B — Dark Corporate */
+  .login-b { background: #0a0a0f; display: flex; align-items: center; justify-content: center; }
+  .corp-card { width: 260px; }
+  .corp-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
+  .corp-icon { width: 36px; height: 36px; background: #6366f1; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .corp-brand h2 { font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
+  .corp-label { font-size: 11px; color: #555; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .8px; }
+  .corp-input { background: #111; border: 1px solid #222; border-radius: 6px; padding: 9px 12px; width: 100%; color: #fff; font-size: 12px; margin-bottom: 14px; }
+  .corp-input:focus { border-color: #6366f1; outline: none; }
+  .corp-btn { width: 100%; padding: 9px; background: #6366f1; border: none; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .corp-footer { text-align: center; font-size: 11px; color: #333; margin-top: 20px; }
+
+  /* Concept C — Split Layout */
+  .login-c { background: #fff; display: flex; }
+  .split-left { width: 45%; background: linear-gradient(160deg, #4f46e5, #7c3aed); display: flex; flex-direction: column; justify-content: center; padding: 24px; }
+  .split-left h2 { font-size: 22px; font-weight: 800; line-height: 1.2; margin-bottom: 8px; }
+  .split-left p { font-size: 11px; opacity: .7; }
+  .split-features { margin-top: 20px; }
+  .split-feature { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 11px; opacity: .85; }
+  .split-feature-icon { width: 18px; height: 18px; background: rgba(255,255,255,.2); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 10px; }
+  .split-right { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .split-form { width: 100%; }
+  .split-form h3 { font-size: 16px; font-weight: 700; color: #111; margin-bottom: 4px; }
+  .split-form p { font-size: 11px; color: #888; margin-bottom: 20px; }
+  .split-input { background: #f5f5f5; border: 1px solid #e5e5e5; border-radius: 6px; padding: 8px 12px; width: 100%; color: #111; font-size: 12px; margin-bottom: 10px; }
+  .split-btn { width: 100%; padding: 9px; background: #4f46e5; border: none; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+
+  /* Concept D — Neon Cyberpunk */
+  .login-d { background: #050510; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+  .neon-grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(99,102,241,.1) 1px, transparent 1px), linear-gradient(90deg, rgba(99,102,241,.1) 1px, transparent 1px); background-size: 30px 30px; }
+  .neon-card { background: rgba(5,5,20,.9); border: 1px solid #6366f1; border-radius: 4px; padding: 28px; width: 240px; position: relative; }
+  .neon-card::before { content: ''; position: absolute; top: -1px; left: 20px; right: 20px; height: 2px; background: linear-gradient(90deg, transparent, #6366f1, transparent); }
+  .neon-title { font-size: 13px; text-transform: uppercase; letter-spacing: 3px; color: #6366f1; margin-bottom: 20px; text-align: center; }
+  .neon-input-wrap { position: relative; margin-bottom: 12px; }
+  .neon-input { background: transparent; border: none; border-bottom: 1px solid #333; padding: 6px 0; width: 100%; color: #fff; font-size: 12px; }
+  .neon-input-label { position: absolute; top: 6px; left: 0; font-size: 10px; color: #6366f1; text-transform: uppercase; letter-spacing: 1px; }
+  .neon-input { padding-top: 16px; }
+  .neon-btn { width: 100%; padding: 9px; background: transparent; border: 1px solid #6366f1; border-radius: 2px; color: #6366f1; font-size: 12px; font-weight: 600; cursor: pointer; text-transform: uppercase; letter-spacing: 2px; margin-top: 8px; }
+
+  /* Concept E — Apple-style Minimal */
+  .login-e { background: #f5f5f7; display: flex; align-items: center; justify-content: center; }
+  .apple-card { background: #fff; border-radius: 18px; padding: 36px 28px; width: 260px; box-shadow: 0 4px 40px rgba(0,0,0,.1); }
+  .apple-logo { width: 48px; height: 48px; background: #000; border-radius: 12px; margin: 0 auto 16px; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+  .apple-card h2 { text-align: center; font-size: 17px; font-weight: 700; color: #111; margin-bottom: 4px; }
+  .apple-card p { text-align: center; font-size: 11px; color: #999; margin-bottom: 24px; }
+  .apple-input { background: #f5f5f7; border: none; border-radius: 10px; padding: 10px 14px; width: 100%; color: #111; font-size: 13px; margin-bottom: 10px; }
+  .apple-btn { width: 100%; padding: 10px; background: #000; border: none; border-radius: 10px; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .apple-divider { text-align: center; color: #ccc; font-size: 11px; margin: 14px 0; }
+  .apple-sso { width: 100%; padding: 10px; background: #fff; border: 1px solid #ddd; border-radius: 10px; color: #111; font-size: 12px; cursor: pointer; }
+
+  /* Concept F — Gradient Wave */
+  .login-f { background: #0d1117; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+  .wave { position: absolute; bottom: 0; left: 0; right: 0; height: 120px; background: linear-gradient(135deg, #4f46e5, #7c3aed); border-radius: 80% 80% 0 0; opacity: .3; }
+  .wave2 { height: 80px; background: linear-gradient(135deg, #6366f1, #8b5cf6); border-radius: 80% 80% 0 0; opacity: .2; bottom: 10px; }
+  .wave-card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 28px; width: 250px; position: relative; }
+  .wave-avatar { width: 52px; height: 52px; background: linear-gradient(135deg,#4f46e5,#7c3aed); border-radius: 50%; margin: 0 auto 16px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  .wave-card h2 { text-align: center; font-size: 16px; color: #c9d1d9; margin-bottom: 4px; }
+  .wave-card p { text-align: center; font-size: 11px; color: #8b949e; margin-bottom: 20px; }
+  .wave-input { background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 8px 12px; width: 100%; color: #c9d1d9; font-size: 12px; margin-bottom: 10px; }
+  .wave-btn { width: 100%; padding: 9px; background: linear-gradient(135deg,#4f46e5,#7c3aed); border: none; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+
+  /* ─── UI Preview Frames ─── */
+  .ui-preview { width: 100%; height: 320px; overflow: hidden; position: relative; }
+
+  /* UI A — Dark Dashboard */
+  .ui-a { background: #0f0f0f; display: flex; }
+  .sidebar-a { width: 180px; background: #141414; border-right: 1px solid #222; padding: 12px; flex-shrink: 0; }
+  .sidebar-logo-a { display: flex; align-items: center; gap: 8px; padding: 8px; margin-bottom: 16px; }
+  .sidebar-logo-a .icon { width: 28px; height: 28px; background: #6366f1; border-radius: 6px; }
+  .sidebar-logo-a span { font-size: 13px; font-weight: 700; }
+  .sidebar-item-a { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 6px; font-size: 12px; color: #666; margin-bottom: 2px; cursor: pointer; }
+  .sidebar-item-a.active { background: rgba(99,102,241,.15); color: #818cf8; }
+  .sidebar-item-a .dot { width: 14px; height: 14px; background: #222; border-radius: 3px; }
+  .sidebar-item-a.active .dot { background: #6366f1; }
+  .main-a { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .topbar-a { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #1a1a1a; }
+  .search-a { flex: 1; background: #1a1a1a; border: 1px solid #222; border-radius: 6px; padding: 6px 10px; font-size: 11px; color: #666; }
+  .avatar-a { width: 28px; height: 28px; background: #6366f1; border-radius: 50%; }
+  .grid-a { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 14px; }
+  .file-a { background: #1a1a1a; border: 1px solid #222; border-radius: 8px; padding: 10px; text-align: center; }
+  .file-icon-a { font-size: 22px; margin-bottom: 4px; }
+  .file-name-a { font-size: 10px; color: #888; }
+  .breadcrumb-a { padding: 8px 14px; font-size: 11px; color: #555; border-bottom: 1px solid #1a1a1a; }
+  .breadcrumb-a span { color: #818cf8; }
+
+  /* UI B — Light Clean */
+  .ui-b { background: #f8fafc; display: flex; }
+  .sidebar-b { width: 180px; background: #fff; border-right: 1px solid #e2e8f0; padding: 12px; flex-shrink: 0; }
+  .sidebar-logo-b { display: flex; align-items: center; gap: 8px; padding: 8px; margin-bottom: 16px; }
+  .sidebar-logo-b .icon { width: 28px; height: 28px; background: #4f46e5; border-radius: 6px; }
+  .sidebar-logo-b span { font-size: 13px; font-weight: 700; color: #111; }
+  .sidebar-item-b { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 6px; font-size: 12px; color: #64748b; margin-bottom: 2px; cursor: pointer; }
+  .sidebar-item-b.active { background: #ede9fe; color: #4f46e5; font-weight: 600; }
+  .sidebar-item-b .dot { width: 14px; height: 14px; background: #e2e8f0; border-radius: 3px; }
+  .sidebar-item-b.active .dot { background: #4f46e5; }
+  .main-b { flex: 1; }
+  .topbar-b { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #e2e8f0; background: #fff; }
+  .search-b { flex: 1; background: #f1f5f9; border: none; border-radius: 6px; padding: 6px 10px; font-size: 11px; color: #64748b; }
+  .avatar-b { width: 28px; height: 28px; background: #4f46e5; border-radius: 50%; }
+  .grid-b { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 14px; }
+  .file-b { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+  .file-icon-b { font-size: 22px; margin-bottom: 4px; }
+  .file-name-b { font-size: 10px; color: #64748b; }
+  .breadcrumb-b { padding: 8px 14px; font-size: 11px; color: #94a3b8; border-bottom: 1px solid #e2e8f0; background: #fff; }
+  .breadcrumb-b span { color: #4f46e5; }
+
+  /* UI C — Immersive Dark with color accents */
+  .ui-c { background: #050505; display: flex; }
+  .sidebar-c { width: 56px; background: #0a0a0a; border-right: 1px solid #111; display: flex; flex-direction: column; align-items: center; padding: 10px 0; gap: 6px; flex-shrink: 0; }
+  .sc-icon { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer; background: #111; }
+  .sc-icon.active { background: #6366f1; }
+  .sc-icon.logo { background: linear-gradient(135deg,#6366f1,#8b5cf6); margin-bottom: 10px; font-size: 18px; }
+  .main-c { flex: 1; display: flex; flex-direction: column; }
+  .topbar-c { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #111; }
+  .path-c { flex: 1; display: flex; gap: 4px; font-size: 11px; }
+  .path-seg { background: #111; padding: 3px 8px; border-radius: 4px; color: #888; }
+  .path-seg.active { color: #818cf8; background: rgba(99,102,241,.15); }
+  .content-c { display: flex; flex: 1; }
+  .tree-c { width: 140px; border-right: 1px solid #111; padding: 10px; }
+  .tree-item { font-size: 11px; color: #555; padding: 4px 6px; border-radius: 4px; margin-bottom: 1px; display: flex; align-items: center; gap: 6px; }
+  .tree-item.active { color: #818cf8; background: rgba(99,102,241,.1); }
+  .files-c { flex: 1; padding: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .file-c { background: #0d0d0d; border: 1px solid #1a1a1a; border-radius: 8px; padding: 10px; text-align: center; }
+  .file-icon-c { font-size: 20px; margin-bottom: 4px; }
+  .file-name-c { font-size: 9px; color: #555; }
+
+  /* selected state */
+  .vote-btn { padding: 8px 20px; background: #6366f1; border: none; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .selection-bar { background: #1a1a1a; border-top: 1px solid #333; padding: 16px 40px; display: flex; justify-content: space-between; align-items: center; position: fixed; bottom: 0; left: 0; right: 0; transform: translateY(100%); transition: transform .3s; }
+  .selection-bar.visible { transform: translateY(0); }
+  .selection-info { font-size: 14px; }
+  .selection-info span { color: #818cf8; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <h2>🎨 StoreMe UI Concepts</h2>
+  <button class="active" onclick="showSection('login')">Login Page</button>
+  <button onclick="showSection('ui')">Main UI</button>
+</div>
+
+<!-- ─── LOGIN CONCEPTS ─── -->
+<div id="login" class="section active">
+  <div class="concepts">
+
+    <!-- A: Glassmorphism -->
+    <div class="concept" onclick="selectConcept(this, 'Login A - Glassmorphism')">
+      <div class="preview login-a">
+        <div class="glass-card">
+          <div class="logo">📁</div>
+          <h2>Welcome back</h2>
+          <p>Sign in to StoreMe</p>
+          <input class="glass-input" placeholder="Username" type="text">
+          <input class="glass-input" placeholder="Password" type="password">
+          <button class="glass-btn">Sign In →</button>
+        </div>
+      </div>
+      <div class="concept-label">
+        <div>
+          <div class="badge bold">Glassmorphism</div>
+          <h3>A — Glass & Blur</h3>
+        </div>
+        <span class="tag">Dark · Frosted</span>
+      </div>
+    </div>
+
+    <!-- B: Dark Corporate -->
+    <div class="concept" onclick="selectConcept(this, 'Login B - Dark Corporate')">
+      <div class="preview login-b">
+        <div class="corp-card">
+          <div class="corp-brand">
+            <div class="corp-icon">📁</div>
+            <h2>StoreMe</h2>
+          </div>
+          <div class="corp-label">Username</div>
+          <input class="corp-input" placeholder="admin" type="text">
+          <div class="corp-label">Password</div>
+          <input class="corp-input" placeholder="••••••••" type="password">
+          <button class="corp-btn">Sign In</button>
+          <div class="corp-footer">Forgot password?</div>
+        </div>
+      </div>
+      <div class="concept-label">
+        <div>
+          <div class="badge minimal">Minimal</div>
+          <h3>B — Dark Corporate</h3>
+        </div>
+        <span class="tag">Dark · Clean</span>
+      </div>
+    </div>
+
+    <!-- C: Split Layout -->
+    <div class="concept" onclick="selectConcept(this, 'Login C - Split Layout')">
+      <div class="preview login-c">
+        <div class="split-left">
+          <h2>Your Files.<br>Anywhere.</h2>
+          <p>Secure cloud storage for your team</p>
+          <div class="split-features">
+            <div class="split-feature"><div class="split-feature-icon">🔒</div> End-to-end encrypted</div>
+            <div class="split-feature"><div class="split-feature-icon">⚡</div> Lightning fast access</div>
+            <div class="split-feature"><div class="split-feature-icon">🌍</div> Access from anywhere</div>
+          </div>
+        </div>
+        <div class="split-right">
+          <div class="split-form">
+            <h3>Sign in</h3>
+            <p>Enter your credentials to continue</p>
+            <input class="split-input" placeholder="Username" type="text">
+            <input class="split-input" placeholder="Password" type="password">
+            <button class="split-btn">Continue →</button>
+          </div>
+        </div>
+      </div>
+      <div class="concept-label">
+        <div>
+          <div class="badge new">Featured</div>
+          <h3>C — Split Hero</h3>
+        </div>
+        <span class="tag">Light · Marketing</span>
+      </div>
+    </div>
+
+    <!-- D: Neon Cyberpunk -->
+    <div class="concept" onclick="selectConcept(this, 'Login D - Neon Cyberpunk')">
+      <div class="preview login-d">
+        <div class="neon-grid"></div>
+        <div class="neon-card">
+          <div class="neon-title">// StoreMe Access</div>
+          <div class="neon-input-wrap">
+            <div class="neon-input-label">User</div>
+            <input class="neon-input" type="text">
+          </div>
+          <div class="neon-input-wrap">
+            <div class="neon-input-label">Pass</div>
+            <input class="neon-input" type="password">
+          </div>
+          <button class="neon-btn">[ AUTHENTICATE ]</button>
+        </div>
+      </div>
+      <div class="concept-label">
+        <div>
+          <div class="badge bold">Bold</div>
+          <h3>D — Neon Grid</h3>
+        </div>
+        <span class="tag">Dark · Cyberpunk</span>
+      </div>
+    </div>
+
+    <!-- E: Apple Minimal -->
+    <div class="concept" onclick="selectConcept(this, 'Login E - Apple Minimal')">
+      <div class="preview login-e">
+        <div class="apple-card">
+          <div class="apple-logo">📁</div>
+          <h2>StoreMe</h2>
+          <p>Sign in with your account</p>
+          <input class="apple-input" placeholder="Username" type="text">
+          <input class="apple-input" placeholder="Password" type="password">
+          <button class="apple-btn">Sign In</button>
+          <div class="apple-divider">or</div>
+          <button class="apple-sso">🔑 Sign in with SSO</button>
+        </div>
+      </div>
+      <div class="concept-label">
+        <div>
+          <div class="badge minimal">Minimal</div>
+          <h3>E — Apple-style</h3>
+        </div>
+        <span class="tag">Light · Ultra-clean</span>
+      </div>
+    </div>
+
+    <!-- F: GitHub-style -->
+    <div class="concept" onclick="selectConcept(this, 'Login F - GitHub Dark')">
+      <div class="preview login-f">
+        <div class="wave"></div>
+        <div class="wave wave2"></div>
+        <div class="wave-card">
+          <div class="wave-avatar">📁</div>
+          <h2>Sign in to StoreMe</h2>
+          <p>Your personal file storage</p>
+          <input class="wave-input" placeholder="Username" type="text">
+          <input class="wave-input" placeholder="Password" type="password">
+          <button class="wave-btn">Sign in</button>
+        </div>
+      </div>
+      <div class="concept-label">
+        <div>
+          <div class="badge new">Popular</div>
+          <h3>F — GitHub Dark</h3>
+        </div>
+        <span class="tag">Dark · Familiar</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ─── UI CONCEPTS ─── -->
+<div id="ui" class="section">
+  <div class="concepts">
+
+    <!-- UI A: Dark Dashboard -->
+    <div class="concept" onclick="selectConcept(this, 'UI A - Dark Dashboard')">
+      <div class="ui-preview ui-a">
+        <div class="sidebar-a">
+          <div class="sidebar-logo-a"><div class="icon"></div><span>StoreMe</span></div>
+          <div class="sidebar-item-a active"><div class="dot"></div>My Files</div>
+          <div class="sidebar-item-a"><div class="dot"></div>Shared</div>
+          <div class="sidebar-item-a"><div class="dot"></div>Recent</div>
+          <div class="sidebar-item-a"><div class="dot"></div>Trash</div>
+          <div style="margin-top:16px;padding:8px;background:#1a1a1a;border-radius:6px;font-size:10px;color:#555">
+            <div style="color:#818cf8;margin-bottom:4px">Storage</div>
+            <div style="background:#111;border-radius:4px;height:4px;margin-bottom:4px"><div style="width:40%;height:100%;background:#6366f1;border-radius:4px"></div></div>
+            <div>4.2 GB / 20 GB</div>
+          </div>
+        </div>
+        <div class="main-a">
+          <div class="topbar-a">
+            <div class="search-a">🔍 Search files...</div>
+            <div style="font-size:11px;color:#555">⬆ Upload</div>
+            <div class="avatar-a"></div>
+          </div>
+          <div class="breadcrumb-a">Home / <span>Documents</span></div>
+          <div class="grid-a">
+            <div class="file-a"><div class="file-icon-a">📁</div><div class="file-name-a">Projects</div></div>
+            <div class="file-a"><div class="file-icon-a">🖼</div><div class="file-name-a">photo.jpg</div></div>
+            <div class="file-a"><div class="file-icon-a">📄</div><div class="file-name-a">report.pdf</div></div>
+            <div class="file-a"><div class="file-icon-a">🎬</div><div class="file-name-a">video.mp4</div></div>
+            <div class="file-a"><div class="file-icon-a">📊</div><div class="file-name-a">data.xlsx</div></div>
+            <div class="file-a"><div class="file-icon-a">📁</div><div class="file-name-a">Archive</div></div>
+            <div class="file-a"><div class="file-icon-a">🎵</div><div class="file-name-a">song.mp3</div></div>
+            <div class="file-a"><div class="file-icon-a">📝</div><div class="file-name-a">notes.txt</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="concept-label">
+        <div>
+          <div class="badge bold">Dark</div>
+          <h3>A — Dark Dashboard</h3>
+        </div>
+        <span class="tag">Sidebar · Grid</span>
+      </div>
+    </div>
+
+    <!-- UI B: Light Clean -->
+    <div class="concept" onclick="selectConcept(this, 'UI B - Light Clean')">
+      <div class="ui-preview ui-b">
+        <div class="sidebar-b">
+          <div class="sidebar-logo-b"><div class="icon"></div><span>StoreMe</span></div>
+          <div class="sidebar-item-b active"><div class="dot"></div>My Files</div>
+          <div class="sidebar-item-b"><div class="dot"></div>Shared</div>
+          <div class="sidebar-item-b"><div class="dot"></div>Recent</div>
+          <div class="sidebar-item-b"><div class="dot"></div>Trash</div>
+          <div style="margin-top:16px;padding:8px;background:#f8fafc;border-radius:6px;font-size:10px;color:#94a3b8;border:1px solid #e2e8f0">
+            <div style="color:#4f46e5;margin-bottom:4px;font-weight:600">Storage</div>
+            <div style="background:#e2e8f0;border-radius:4px;height:4px;margin-bottom:4px"><div style="width:40%;height:100%;background:#4f46e5;border-radius:4px"></div></div>
+            <div>4.2 GB / 20 GB</div>
+          </div>
+        </div>
+        <div class="main-b">
+          <div class="topbar-b">
+            <div class="search-b">🔍 Search files...</div>
+            <div style="font-size:11px;color:#4f46e5;font-weight:600">⬆ Upload</div>
+            <div class="avatar-b"></div>
+          </div>
+          <div class="breadcrumb-b">Home / <span>Documents</span></div>
+          <div class="grid-b">
+            <div class="file-b"><div class="file-icon-b">📁</div><div class="file-name-b">Projects</div></div>
+            <div class="file-b"><div class="file-icon-b">🖼</div><div class="file-name-b">photo.jpg</div></div>
+            <div class="file-b"><div class="file-icon-b">📄</div><div class="file-name-b">report.pdf</div></div>
+            <div class="file-b"><div class="file-icon-b">🎬</div><div class="file-name-b">video.mp4</div></div>
+            <div class="file-b"><div class="file-icon-b">📊</div><div class="file-name-b">data.xlsx</div></div>
+            <div class="file-b"><div class="file-icon-b">📁</div><div class="file-name-b">Archive</div></div>
+            <div class="file-b"><div class="file-icon-b">🎵</div><div class="file-name-b">song.mp3</div></div>
+            <div class="file-b"><div class="file-icon-b">📝</div><div class="file-name-b">notes.txt</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="concept-label">
+        <div>
+          <div class="badge minimal">Light</div>
+          <h3>B — Clean Light</h3>
+        </div>
+        <span class="tag">Sidebar · Airy</span>
+      </div>
+    </div>
+
+    <!-- UI C: Immersive with icon sidebar -->
+    <div class="concept" onclick="selectConcept(this, 'UI C - Immersive Dark')">
+      <div class="ui-preview ui-c">
+        <div class="sidebar-c">
+          <div class="sc-icon logo">📁</div>
+          <div class="sc-icon active">🏠</div>
+          <div class="sc-icon">🔗</div>
+          <div class="sc-icon">⏱</div>
+          <div class="sc-icon">🗑</div>
+          <div style="flex:1"></div>
+          <div class="sc-icon">⚙</div>
+          <div class="sc-icon" style="background:rgba(99,102,241,.2)">👤</div>
+        </div>
+        <div class="main-c">
+          <div class="topbar-c">
+            <div class="path-c">
+              <div class="path-seg">Home</div>
+              <div style="color:#333;line-height:22px;">/</div>
+              <div class="path-seg active">Documents</div>
+            </div>
+            <div style="font-size:11px;color:#555;margin-left:auto">⊞ ≡</div>
+          </div>
+          <div class="content-c">
+            <div class="tree-c">
+              <div class="tree-item active">📁 Documents</div>
+              <div class="tree-item" style="padding-left:18px">📁 Projects</div>
+              <div class="tree-item" style="padding-left:18px">📁 Archive</div>
+              <div class="tree-item">📁 Photos</div>
+              <div class="tree-item">📁 Videos</div>
+            </div>
+            <div class="files-c">
+              <div class="file-c"><div class="file-icon-c">🖼</div><div class="file-name-c">photo.jpg</div></div>
+              <div class="file-c"><div class="file-icon-c">📄</div><div class="file-name-c">report.pdf</div></div>
+              <div class="file-c"><div class="file-icon-c">🎬</div><div class="file-name-c">video.mp4</div></div>
+              <div class="file-c" style="border-color:#6366f1;background:rgba(99,102,241,.05)"><div class="file-icon-c">📊</div><div class="file-name-c" style="color:#818cf8">data.xlsx</div></div>
+              <div class="file-c"><div class="file-icon-c">🎵</div><div class="file-name-c">song.mp3</div></div>
+              <div class="file-c"><div class="file-icon-c">📝</div><div class="file-name-c">notes.txt</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="concept-label">
+        <div>
+          <div class="badge new">Power User</div>
+          <h3>C — Dual Pane</h3>
+        </div>
+        <span class="tag">Icon sidebar · Tree</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Selection bar -->
+<div class="selection-bar" id="selBar">
+  <div class="selection-info">Selected: <span id="selName">None</span></div>
+  <button class="vote-btn" onclick="confirmSelection()">✓ Confirm Selection</button>
+</div>
+
+<div style="height:80px"></div>
+
+<script>
+  function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.target.classList.add('active');
+  }
+
+  let selected = {};
+
+  function selectConcept(el, name) {
+    const section = el.closest('.section').id;
+    if (selected[section]) selected[section].classList.remove('selected');
+    el.classList.add('selected');
+    selected[section] = el;
+    const parts = Object.values(selected).map(c => c.querySelector('h3').textContent);
+    document.getElementById('selName').textContent = parts.join(' + ');
+    document.getElementById('selBar').classList.add('visible');
+  }
+
+  function confirmSelection() {
+    const parts = Object.values(selected).map(c => c.querySelector('h3').textContent);
+    alert('You selected:\n\n' + parts.join('\n') + '\n\nTell Claude which ones you want and we\'ll implement them!');
+  }
+</script>
+</body>
+</html>

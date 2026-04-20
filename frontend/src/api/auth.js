@@ -52,26 +52,20 @@ export async function logout() {
 }
 
 // POST /api/auth/signup
-export async function signup(username, password, otp) {
-  const params = { username, password, otp }
-  let apiPath = getApiPath('auth/signup', params)
+export async function signup(username, email, password) {
+  const apiPath = getApiPath('auth/signup')
   const res = await fetch(apiPath, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    }
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, email, password }),
   })
 
   if (res.status !== 201) {
-    let errorMessage = res.status
+    let errorMessage = String(res.status)
     try {
       const errorData = await res.json()
-      if (errorData.message) {
-        errorMessage = errorData.message
-      }
-    } catch (parseError) {
-      // If parsing fails, keep the status code as error message
-    }
+      if (errorData.message) errorMessage = errorData.message
+    } catch (_) { /* keep status code */ }
     throw new Error(errorMessage)
   }
 }

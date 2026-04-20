@@ -64,6 +64,11 @@
                   <ToggleSwitch v-model="showPreviewImages" :name="$t('search.showPreviewImages')"
                     :description="$t('search.showPreviewImagesDescription')" />
                 </div>
+                <!-- Toggle for content search -->
+                <div class="search-option-item">
+                  <ToggleSwitch v-model="searchInContent" name="Search inside files"
+                    description="Search file contents (text files only, max 2 MB per file)" />
+                </div>
               </div>
             </transition>
           </div>
@@ -89,6 +94,7 @@
               <span class="text-container">
                 {{ basePath(s.path, s.type == "directory") }}{{ baseName(s.path) }}
                 <!-- eslint-disable-line @intlify/vue-i18n/no-raw-text -->
+                <span v-if="s.snippet" class="search-snippet">{{ s.snippet }}</span>
               </span>
               <div class="filesize">{{ humanSize(s.size) }}</div>
               <div v-if="isSearchingMultipleSources && s.source" class="source-badge">{{ s.source }}</div>
@@ -103,6 +109,7 @@
 <script>
 import ButtonGroup from "./ButtonGroup.vue";
 import { toolsApi, resourcesApi } from "@/api";
+import { contentSearch } from "@/api/search";
 import { getters, mutations, state } from "@/store";
 import { getHumanReadableFilesize } from "@/utils/filesizes";
 import { url } from "@/utils/";
@@ -158,6 +165,7 @@ export default {
       scrollable: null,
       hiddenOptions: true,
       selectedSource: "",
+      searchInContent: false,
     };
   },
   watch: {
@@ -177,6 +185,9 @@ export default {
       this.submit();
     },
     searchTypes() {
+      this.submit();
+    },
+    searchInContent() {
       this.submit();
     },
     value() {
@@ -492,7 +503,22 @@ export default {
         dateParams.newerThan = newerUnix;
       }
       this.ongoing = true;
-      
+
+      // Content search: walk file text on backend (single source only)
+      if (this.searchInContent) {
+        const source = (this.selectedSource && this.selectedSource !== "__all__")
+          ? this.selectedSource
+          : state.sources.current;
+        try {
+          this.results = await contentSearch(source, this.value, this.getContext);
+        } catch (_) {
+          this.results = [];
+        }
+        this.ongoing = false;
+        if (this.results.length === 0) this.noneMessage = this.$t("search.noResults");
+        return;
+      }
+
       // Determine which sources to search
       let sourcesToSearch = [];
       if (this.selectedSource === "__all__" || this.selectedSource === "") {
@@ -1045,5 +1071,15 @@ body.rtl #search .boxes h3 {
     flex-direction: column;
   }
 
+}
+
+.search-snippet {
+  display: block;
+  font-size: 0.72em;
+  color: var(--textSecondary, #888);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
 }
 </style>

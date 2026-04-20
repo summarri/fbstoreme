@@ -536,6 +536,7 @@
   },
   "settings": {
     "systemAdmin": "System & Admin",
+    "webdavConfig": "WebDAV & Rclone",
     "configViewer": "Config Viewer",
     "configViewerShowFull": "Show full config",
     "configViewerShowComments": "Show comments",

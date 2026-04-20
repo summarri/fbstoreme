@@ -10,6 +10,7 @@ header {
   align-items: center;
   justify-content: space-between;
   padding: 0.5em;
+  transition: left 0.4s ease, width 0.4s ease;
 }
 
 header title {

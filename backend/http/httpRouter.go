@@ -188,6 +188,7 @@ func StartHttp(ctx context.Context, storage database.Store, shutdownComplete cha
 	// Tools Routes - /api/tools/
 	// ========================================
 	api.HandleFunc("GET /tools/search", withUser(searchHandler))
+	api.HandleFunc("GET /tools/content-search", withUser(contentSearchHandler))
 	api.HandleFunc("GET /tools/duplicateFinder", withUser(duplicatesHandler))
 	api.HandleFunc("GET /tools/fileWatcher", withUser(fileWatchHandler))
 	api.HandleFunc("GET /tools/fileWatcher/sse", withUser(fileWatchSSEHandler))
@@ -206,6 +207,33 @@ func StartHttp(ctx context.Context, storage database.Store, shutdownComplete cha
 	publicApi.HandleFunc("POST /office/callback", withHashFile(onlyofficeCallbackHandler))
 	publicApi.HandleFunc("GET /office/callback", withHashFile(onlyofficeCallbackHandler))
 	publicApi.HandleFunc("GET /office/config", withHashFile(onlyofficeClientConfigGetHandler))
+
+	// ========================================
+	// Trash Routes - /api/trash/
+	// ========================================
+	api.HandleFunc("GET /trash", withUser(trashListHandler))
+	api.HandleFunc("POST /trash/restore", withUser(trashRestoreHandler))
+	api.HandleFunc("DELETE /trash", withUser(trashDeleteHandler))
+	api.HandleFunc("DELETE /trash/empty", withUser(trashEmptyHandler))
+
+	// ========================================
+	// Comments Routes - /api/comments/
+	// ========================================
+	api.HandleFunc("GET /comments", withUser(commentsListHandler))
+	api.HandleFunc("POST /comments", withUser(commentsAddHandler))
+	api.HandleFunc("DELETE /comments", withUser(commentsDeleteHandler))
+
+	// ========================================
+	// Versions Routes - /api/versions
+	// ========================================
+	api.HandleFunc("GET /versions", withUser(versionsListHandler))
+	api.HandleFunc("POST /versions/restore", withUser(versionsRestoreHandler))
+	api.HandleFunc("DELETE /versions", withUser(versionsDeleteHandler))
+
+	// ========================================
+	// Dashboard Routes - /api/dashboard/
+	// ========================================
+	api.HandleFunc("GET /dashboard", withUser(dashboardHandler))
 
 	// ========================================
 	// Misc Routes

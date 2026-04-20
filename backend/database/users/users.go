@@ -95,6 +95,7 @@ type SourceScope struct {
 
 // json tags must match variable name with smaller case first letter
 type NonAdminEditable struct {
+	Email                      string        `json:"email,omitempty"`         // user email address
 	EditorQuickSave            bool          `json:"editorQuickSave"`         // show quick save button in editor
 	HideSidebarFileActions     bool          `json:"hideSidebarFileActions"`  // hide the file actions in the sidebar
 	DisableQuickToggles        bool          `json:"disableQuickToggles"`     // disable the quick toggles in the sidebar

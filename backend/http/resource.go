@@ -149,7 +149,8 @@ func resourceDeleteHandler(w http.ResponseWriter, r *http.Request, d *requestCon
 	// delete thumbnails
 	preview.DelThumbs(r.Context(), *fileInfo)
 
-	err = files.DeleteFiles(source, fileInfo.RealPath, fileInfo.Type == "directory")
+	// Soft-delete: move to .trash/ instead of permanently deleting
+	err = SoftDeleteFile(source, fileInfo.RealPath, fileInfo.Type == "directory")
 	if err != nil {
 		return errToStatus(err), err
 	}
@@ -283,14 +284,14 @@ func resourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *reques
 				return http.StatusNotFound, fmt.Errorf("resource not available")
 			}
 
-			// Delete the file/directory
-			err = files.DeleteFiles(sourceName, fileInfo.RealPath, fileInfo.Type == "directory")
+			// Soft-delete: move to trash instead of permanently deleting
+			err = SoftDeleteFile(sourceName, fileInfo.RealPath, fileInfo.Type == "directory")
 			if err != nil {
-				logger.Errorf("resource bulk delete handler: error deleting file/directory: %v", err)
+				logger.Errorf("resource bulk delete handler: error moving to trash: %v", err)
 				response.Failed = append(response.Failed, BulkDeleteItem{
 					Source:  item.Source,
 					Path:    item.Path,
-					Message: "error deleting file/directory, admin must check the logs",
+					Message: "error moving to trash, admin must check the logs",
 				})
 				continue
 			}
@@ -343,7 +344,7 @@ func resourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *reques
 				})
 				continue
 			}
-			err = files.DeleteFiles(item.Source, fileInfo.RealPath, fileInfo.Type == "directory")
+			err = SoftDeleteFile(item.Source, fileInfo.RealPath, fileInfo.Type == "directory")
 			if err != nil {
 				response.Failed = append(response.Failed, BulkDeleteItem{
 					Source:  item.Source,
@@ -613,6 +614,12 @@ func resourcePutHandler(w http.ResponseWriter, r *http.Request, d *requestContex
 	if err == nil && stat.IsDir() {
 		// if directory return StatusMethodNotAllowed
 		return http.StatusMethodNotAllowed, fmt.Errorf("path is a directory")
+	}
+
+	// Snapshot existing file before overwriting (file versioning)
+	if err == nil {
+		absLive := filepath.Join(idx.Path, filepath.FromSlash(strings.TrimPrefix(fullIndexPath, "/")))
+		SaveVersionSnapshot(source, absLive)
 	}
 
 	err = files.WriteFile(source, fullIndexPath, r.Body)

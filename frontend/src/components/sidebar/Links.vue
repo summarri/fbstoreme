@@ -1,36 +1,80 @@
 <template>
   <div class="sidebar-links card">
 
-    <!-- Links section header -->
-    <div class="sidebar-links-header"
-      :class="{ 'with-top-spacing': isShare && !disableShareCard }">
+    <!-- Links section header (mode toggle + home for shares) -->
+    <div class="sidebar-links-header" :class="{ 'with-top-spacing': isShare && !disableShareCard }">
       <i :class="{ 'disabled': !isLoggedIn }" @click="goHome()" class="material-icons action">home</i>
-      <!-- Mode button (is the title) -->
-      <button @click="cycleMode" class="mode-toggle" :title="$t('sidebar.switchMode')" @mouseenter="showTooltip($event, $t('sidebar.switchMode'))" @mouseleave="hideTooltip">
-        {{ mode === 'links' ? $t('general.links') : $t('general.navigation') }}
+      <button @click="cycleMode" class="mode-toggle" :title="$t('sidebar.switchMode')"
+        @mouseenter="showTooltip($event, $t('sidebar.switchMode'))" @mouseleave="hideTooltip">
+        {{ mode === 'links' ? 'Directory' : $t('general.navigation') }}
       </button>
       <i v-if="isShare" aria-label="Edit Share" @mouseenter="showTooltip($event, editShareText())" @mouseleave="hideTooltip"
         :class="{ 'disabled': !canEdit }"
         @click="showEditShareHover" class="material-icons action">edit</i>
-      <i v-else @mouseenter="showTooltip($event, $t('sidebar.customizeLinks'))" @mouseleave="hideTooltip"
-        @click="openSidebarLinksPrompt" class="material-icons action">edit</i>
     </div>
     <!-- Scrollable Content Area -->
     <div class="sidebar-links-content">
-      <!-- Links Mode -->
+
+      <!-- ── Links Mode ── -->
       <template v-if="mode === 'links'">
-        <!-- Share Info section - shown when viewing a share -->
+        <!-- Share Info section -->
         <div v-if="isShare && !disableShareCard" class="share-info-section">
           <ShareInfo :hash="hash" :token="token" :sub-path="subPath" />
         </div>
+
+        <!-- Fixed top nav: Dashboard -->
+        <a v-if="isLoggedIn && !isShare"
+           href="/dashboard"
+           class="action button sidebar-link-button dashboard-nav-link"
+           :class="{ active: isDashboardActive }"
+           @click.prevent="goToDashboard">
+          <div class="link-container">
+            <i class="material-symbols-outlined link-icon">dashboard</i>
+            <span>Dashboard</span>
+          </div>
+        </a>
+
+        <!-- Fixed top nav: Files -->
+        <a v-if="isLoggedIn && !isShare"
+           href="/files/"
+           class="action button sidebar-link-button"
+           :class="{ active: isFilesActive }"
+           @click.prevent="goToFiles">
+          <div class="link-container">
+            <i class="material-symbols-outlined link-icon">folder</i>
+            <span>Files</span>
+          </div>
+        </a>
+
+        <!-- Fixed top nav: Trash -->
+        <a v-if="isLoggedIn && !isShare"
+           href="/trash"
+           class="action button sidebar-link-button"
+           :class="{ active: isTrashActive }"
+           @click.prevent="goToTrash">
+          <div class="link-container">
+            <i class="material-symbols-outlined link-icon">delete</i>
+            <span>Trash</span>
+          </div>
+        </a>
+
+        <!-- Fixed top nav: Customize Links -->
+        <a v-if="isLoggedIn && !isShare"
+           class="action button sidebar-link-button"
+           @click.prevent="openSidebarLinksPrompt">
+          <div class="link-container">
+            <i class="material-symbols-outlined link-icon">tune</i>
+            <span>Customize Links</span>
+          </div>
+        </a>
+
+        <!-- User custom non-source links -->
         <transition-group name="expand" tag="div" class="inner-card">
-          <template v-for="(link, index) in sidebarLinksToDisplay" :key="`link-${index}-${link.category}`">
-            <!-- Divider: renders as hr line or text label -->
+          <template v-for="(link, index) in nonSourceLinks" :key="`link-${index}-${link.category}`">
             <div v-if="link.category === 'divider'" class="sidebar-divider-container">
               <hr v-if="!link.name || link.name.toLowerCase() === 'divider'" class="sidebar-divider" />
               <span v-else class="sidebar-divider-text">{{ link.name }}</span>
             </div>
-            <!-- Source Location custom link -->
             <a v-else-if="link.category === 'custom' && link.name === 'sourceLocation'" :href="link.target"
               :aria-label="link.name" class="action button sidebar-link-button" @click.prevent="handleLinkClick(link)">
               <div class="link-container">
@@ -38,69 +82,84 @@
                 <span>{{ $t('buttons.goToSource') }}</span>
               </div>
             </a>
-            <!-- Source-type links (source, source-minimal, source-alt, source-hybrid, source-hybrid-2); usage bar hidden for source-minimal -->
-            <a v-else-if="link.category === 'source' || link.category === 'source-minimal' || link.category === 'source-alt' || link.category === 'source-hybrid' || link.category === 'source-hybrid-2'" :href="getLinkHref(link)"
-              class="action button source-button sidebar-link-button" :class="{
-                active: isLinkActive(link),
-                disabled: !isLinkAccessible(link)
-              }" @click.prevent="handleLinkClick(link)" :aria-label="link.name">
-              <div class="source-container" :class="{ 'has-usage-info': hasUsageInfo(link) }">
-                <!-- Show custom icon if user has set one -->
-                <i v-if="link.icon" :class="getIconClass(link.icon) + ' link-icon'">{{ link.icon }}</i>
-                <!-- Otherwise show animated status indicator -->
-                <svg v-else-if="isLinkAccessible(link)" class="realtime-pulse" :class="{
-                  active: realtimeActive,
-                  danger: (sourceInfo[link.sourceName] || {}).status != 'indexing' && (sourceInfo[link.sourceName] || {}).status != 'ready',
-                  warning: (sourceInfo[link.sourceName] || {}).status == 'indexing',
-                  ready: (sourceInfo[link.sourceName] || {}).status == 'ready',
-                }">
-                  <circle class="center" cx="50%" cy="50%" r="7px"></circle>
-                  <circle class="pulse" cx="50%" cy="50%" r="10px"></circle>
-                </svg>
-                <i v-else class="material-icons warning-icon"
-                  @mouseenter="showTooltip($event, $t('sidebar.sourceNotAccessible'))" @mouseleave="hideTooltip">
-                  warning
-                </i>
-                <span>{{ link.name }}</span>
-                <i v-if="hasUsageInfo(link)" class="no-select material-symbols-outlined tooltip-info-icon"
-                  @mouseenter="showSourceTooltip($event, sourceInfo[link.sourceName] || {})" @mouseleave="hideTooltip">
-                  info
-                </i>
-              </div>
-              <div v-if="hasUsageInfo(link) && link.category !== 'source-minimal'" class="usage-info">
-                <!-- For source-hybrid, show single bar with background value for disk usage -->
-                <ProgressBar 
-                  v-if="link.category === 'source-hybrid' || link.category === 'source-hybrid-2'"
-                  :key="`progress-hybrid-${link.sourceName}-${sourceInfo[link.sourceName]?.used || 0}-${sourceInfo[link.sourceName]?.usedAlt || 0}-${sourceInfo[link.sourceName]?.total || 0}`"
-                  :val="(sourceInfo[link.sourceName] || {}).used || 0"
-                  :val-background="(sourceInfo[link.sourceName] || {}).usedAlt || 0"
-                  :val-text="link.category === 'source-hybrid-2' ? ((sourceInfo[link.sourceName] || {}).usedAlt || 0) : null"
-                  :max="(sourceInfo[link.sourceName] || {}).total || 1" 
-                  :status="getProgressBarStatus(sourceInfo[link.sourceName] || {})"
-                  unit="bytes">
-                </ProgressBar>
-                <!-- For other source types, show single bar -->
-                <ProgressBar 
-                  v-else
-                  :key="`progress-${link.sourceName}-${sourceInfo[link.sourceName]?.used || 0}-${sourceInfo[link.sourceName]?.usedAlt || 0}-${sourceInfo[link.sourceName]?.total || 0}`"
-                  :val="getProgressBarValue(link, sourceInfo[link.sourceName] || {})" 
-                  :max="(sourceInfo[link.sourceName] || {}).total || 1" 
-                  :status="getProgressBarStatus(sourceInfo[link.sourceName] || {})"
-                  unit="bytes">
-                </ProgressBar>
-              </div>
-            </a>
-
-            <!-- Non-source links: tool and custom links with simple icon style -->
             <a v-else :aria-label="link.name" :href="getLinkHref(link)" class="action button sidebar-link-button"
               :class="{ active: isLinkActive(link) }" @click.prevent="handleLinkClick(link)">
-              <div  class="link-container">
+              <div class="link-container">
                 <i v-if="link.icon" :class="getIconClass(link.icon) + ' link-icon'">{{ link.icon }}</i>
                 <span>{{ link.name }}</span>
               </div>
             </a>
           </template>
         </transition-group>
+
+        <!-- Spacer pushes Settings + Storage to bottom -->
+        <div class="sidebar-spacer"></div>
+
+        <!-- Fixed bottom: Settings -->
+        <a v-if="isLoggedIn && !isShare"
+           href="/settings"
+           class="action button sidebar-link-button"
+           :class="{ active: isSettingsActive }"
+           @click.prevent="goToSettings">
+          <div class="link-container">
+            <i class="material-symbols-outlined link-icon">settings</i>
+            <span>Settings</span>
+          </div>
+        </a>
+
+        <!-- Fixed bottom: Storage section (source links) -->
+        <div v-if="sourceLinks.length && isLoggedIn && !isShare" class="sidebar-storage-section">
+          <span class="sidebar-storage-label">Storage</span>
+          <a v-for="link in sourceLinks" :key="link.sourceName"
+            :href="getLinkHref(link)"
+            class="action button source-button sidebar-link-button"
+            :class="{ active: isLinkActive(link), disabled: !isLinkAccessible(link) }"
+            @click.prevent="handleLinkClick(link)"
+            :aria-label="link.name">
+            <div class="source-container" :class="{ 'has-usage-info': hasUsageInfo(link) }">
+              <i v-if="link.icon" :class="getIconClass(link.icon) + ' link-icon'">{{ link.icon }}</i>
+              <svg v-else-if="isLinkAccessible(link)" class="realtime-pulse" :class="{
+                active: realtimeActive,
+                danger: (sourceInfo[link.sourceName] || {}).status != 'indexing' && (sourceInfo[link.sourceName] || {}).status != 'ready',
+                warning: (sourceInfo[link.sourceName] || {}).status == 'indexing',
+                ready: (sourceInfo[link.sourceName] || {}).status == 'ready',
+              }">
+                <circle class="center" cx="50%" cy="50%" r="7px"></circle>
+                <circle class="pulse" cx="50%" cy="50%" r="10px"></circle>
+              </svg>
+              <i v-else class="material-icons warning-icon"
+                @mouseenter="showTooltip($event, $t('sidebar.sourceNotAccessible'))" @mouseleave="hideTooltip">
+                warning
+              </i>
+              <span>{{ link.name }}</span>
+              <i v-if="hasUsageInfo(link)" class="no-select material-symbols-outlined tooltip-info-icon"
+                @mouseenter="showSourceTooltip($event, sourceInfo[link.sourceName] || {})" @mouseleave="hideTooltip">
+                info
+              </i>
+            </div>
+            <div v-if="hasUsageInfo(link) && link.category !== 'source-minimal'" class="usage-info">
+              <ProgressBar
+                v-if="link.category === 'source-hybrid' || link.category === 'source-hybrid-2'"
+                :key="`progress-hybrid-${link.sourceName}-${sourceInfo[link.sourceName]?.used || 0}`"
+                :val="(sourceInfo[link.sourceName] || {}).used || 0"
+                :val-background="(sourceInfo[link.sourceName] || {}).usedAlt || 0"
+                :val-text="link.category === 'source-hybrid-2' ? ((sourceInfo[link.sourceName] || {}).usedAlt || 0) : null"
+                :max="(sourceInfo[link.sourceName] || {}).total || 1"
+                :status="getProgressBarStatus(sourceInfo[link.sourceName] || {})"
+                unit="bytes">
+              </ProgressBar>
+              <ProgressBar
+                v-else
+                :key="`progress-${link.sourceName}-${sourceInfo[link.sourceName]?.used || 0}`"
+                :val="getProgressBarValue(link, sourceInfo[link.sourceName] || {})"
+                :max="(sourceInfo[link.sourceName] || {}).total || 1"
+                :status="getProgressBarStatus(sourceInfo[link.sourceName] || {})"
+                unit="bytes">
+              </ProgressBar>
+            </div>
+          </a>
+        </div>
+
       </template>
       <!-- Navigation Mode -->
       <template v-else>
@@ -218,6 +277,24 @@ export default {
     },
     currentPath() {
       return state.req?.path || '/';
+    },
+    isDashboardActive() {
+      return this.$route.path === '/dashboard';
+    },
+    isFilesActive() {
+      return this.$route.path.startsWith('/files');
+    },
+    isSettingsActive() {
+      return this.$route.path.startsWith('/settings');
+    },
+    isTrashActive() {
+      return this.$route.path === '/trash';
+    },
+    nonSourceLinks() {
+      return this.sidebarLinksToDisplay.filter(link => !this.isSourceCategory(link.category));
+    },
+    sourceLinks() {
+      return this.sidebarLinksToDisplay.filter(link => this.isSourceCategory(link.category));
     },
     isShare: () => getters.isShare(),
     hasLinks() {
@@ -361,7 +438,29 @@ export default {
       if (!this.isLoggedIn) {
         return;
       }
-      this.$router.push('/');
+      this.$router.push('/dashboard');
+    },
+    goToDashboard() {
+      if (!this.isLoggedIn) return;
+      this.$router.push('/dashboard');
+      mutations.closeTopPrompt();
+    },
+    goToFiles() {
+      const firstSource = Object.keys(this.sourceInfo || {})[0];
+      if (firstSource) {
+        goToItem(firstSource, '/', {});
+      } else {
+        this.$router.push('/files/');
+      }
+      mutations.closeTopPrompt();
+    },
+    goToSettings() {
+      this.$router.push('/settings');
+      mutations.closeTopPrompt();
+    },
+    goToTrash() {
+      this.$router.push('/trash');
+      mutations.closeTopPrompt();
     },
     getDefaultLinks() {
       // Generate default links from sources
@@ -636,13 +735,16 @@ export default {
   flex-shrink: 0;
 }
 
-.sidebar-links-header .material-icons.action {
+.sidebar-links-header .material-icons.action,
+.sidebar-links-header .material-symbols-outlined.action {
   padding: 0.25em 0.25em;
   border-radius: 0.5em;
   transition: background 0.2s;
+  cursor: pointer;
 }
 
-.sidebar-links-header .material-icons.action:hover {
+.sidebar-links-header .material-icons.action:hover,
+.sidebar-links-header .material-symbols-outlined.action:hover {
   background: var(--surfaceSecondary);
 }
 
@@ -664,9 +766,40 @@ export default {
 
 .sidebar-links-content {
   flex: 1;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   min-height: 0;
-  margin-top: 0.5em;
+  margin-top: 0.25em;
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-nav-link {
+  margin-top: 0 !important;
+}
+
+/* Spacer pushes settings + storage to bottom */
+.sidebar-spacer {
+  flex: 1;
+  min-height: 0.5em;
+}
+
+/* Storage section at bottom */
+.sidebar-storage-section {
+  border-top: 1px solid var(--divider);
+  padding-top: 0.4em;
+  margin-top: 0.25em;
+  flex-shrink: 0;
+}
+
+.sidebar-storage-label {
+  display: block;
+  font-size: 0.7em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--textSecondary, #888);
+  padding: 0.15em 0.5em 0.3em;
 }
 
 .file-tree-container {

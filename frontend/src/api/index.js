@@ -19,8 +19,9 @@ import * as settingsApi from "./settings";
 import * as toolsApi from "./tools";
 import * as officeApi from "./office";
 import * as mediaApi from "./media";
+import * as dashboardApi from "./dashboard";
 
-export { 
+export {
     authApi,
     usersApi,
     resourcesApi,
@@ -29,6 +30,7 @@ export {
     settingsApi,
     toolsApi,
     officeApi,
-    mediaApi
+    mediaApi,
+    dashboardApi
 };
 

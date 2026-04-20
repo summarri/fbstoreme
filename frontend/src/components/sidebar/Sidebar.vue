@@ -4,30 +4,18 @@
     :class="{ active: active, 'dark-mode': isDarkMode, 'behind-overlay': behindOverlay, 'scrollable': isSettings }"
     :style="{ width: sidebarWidth + 'em', left: active ? '0' : `-${sidebarWidth}em` }"
   >
+    <!-- StoreMe Logo -->
+    <div class="sidebar-logo" @click="$router.push('/dashboard')">
+      <i class="material-symbols-outlined sidebar-logo-icon">cloud</i>
+      <span class="sidebar-logo-text">StoreMe</span>
+    </div>
+
     <div v-if="shouldShow" class="button release-banner">
       <a :href="releaseUrl">{{ $t("sidebar.updateIsAvailable") }}</a>
       <i @click="setSeenUpdate" aria-label="close-banner" class="material-icons">close</i>
     </div>
     <SidebarSettings v-if="isSettings"></SidebarSettings>
     <SidebarGeneral v-if="!isSettings"></SidebarGeneral>
-    <div class="buffer"></div>
-    <div v-if="!isSettings" class="credits">
-      <span v-for="item in externalLinks" :key="item.title">
-        <a
-          v-if="item.url === 'help prompt'"
-          href="#"
-          @click.prevent="help"
-          :title="$t('general.help')"
-          >{{ $t("general.help") }}</a
-        >
-        <a v-else :href="item.url" target="_blank" :title="item.title">{{
-          item.text
-        }}</a>
-      </span>
-      <span v-if="name != ''">
-        <h4 style="margin: 0">{{ name }}</h4>
-      </span>
-    </div>
     <!-- Resize Handle -->
     <div v-if="active && !isMobile" class="sidebar-resizer" @mousedown="startResize" @touchstart="startResize" >
       <div class="resizer-handle"></div>
@@ -183,18 +171,46 @@ export default {
 #sidebar {
   display: flex;
   flex-direction: column;
-  padding: 1em;
+  padding: 0 1em 1em;
   width: 20em;
   position: fixed;
   z-index: 4;
   transform: translateZ(0);
-  height: 100%;
+  height: 100vh;
   transition: 0.4s ease;
-  top: 4em;
-  padding-bottom: 4em;
+  top: 0;
   background-color: rgb(37 49 55 / 5%) !important;
   will-change: left;
   backface-visibility: hidden;
+}
+
+.sidebar-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  height: 4em;
+  padding: 0 0.25em;
+  cursor: pointer;
+  flex-shrink: 0;
+  border-bottom: 1px solid rgba(128,128,128,0.15);
+  margin-bottom: 0.75em;
+  user-select: none;
+}
+
+.sidebar-logo-icon {
+  font-size: 1.8em;
+  color: var(--primaryColor);
+}
+
+.sidebar-logo-text {
+  font-size: 1.15em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--textPrimary, #333);
+}
+
+#sidebar.dark-mode .sidebar-logo-text {
+  color: rgba(255,255,255,0.9);
 }
 
 /* sidebar with backdrop-filter support */
@@ -210,6 +226,10 @@ export default {
     backdrop-filter: blur(0) invert(0);
   }
 }
+
+/* Remove old buffer/credits since they're gone */
+.buffer { display: none; }
+.credits { display: none; }
 
 #sidebar.behind-overlay {
   z-index: 3;

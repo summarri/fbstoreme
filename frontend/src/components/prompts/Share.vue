@@ -46,6 +46,8 @@
             <tr>
               <th>#</th> <!-- eslint-disable-line @intlify/vue-i18n/no-raw-text -->
               <th>{{ $t("time.unit") }}</th>
+              <th>Type</th>
+              <th>Downloads</th>
               <th></th>
               <th></th>
               <th></th>
@@ -56,6 +58,17 @@
               <td>
                 <template v-if="link.expire !== 0">{{ humanTime(link.expire) }}</template>
                 <template v-else>{{ $t("general.permanent") }}</template>
+              </td>
+              <td>
+                <span class="share-type-badge" :class="'share-type--' + (link.shareType || 'normal')">
+                  {{ link.shareType || 'normal' }}
+                </span>
+              </td>
+              <td>
+                <template v-if="link.downloadsLimit > 0">
+                  {{ link.downloads || 0 }} / {{ link.downloadsLimit }}
+                </template>
+                <template v-else>∞</template>
               </td>
               <td class="small">
                 <button class="action" @click="editLink(link)" :aria-label="$t('general.edit')"
@@ -1046,5 +1059,25 @@ export default {
 .file-picker-button .material-icons {
   color: var(--primaryColor);
   font-size: 1.25em;
+}
+
+.share-type-badge {
+  display: inline-block;
+  padding: 0.15em 0.55em;
+  border-radius: 10px;
+  font-size: 0.75em;
+  font-weight: 600;
+  text-transform: capitalize;
+  letter-spacing: 0.02em;
+}
+
+.share-type--normal {
+  background: rgba(33, 150, 243, 0.15);
+  color: #1976d2;
+}
+
+.share-type--upload {
+  background: rgba(76, 175, 80, 0.15);
+  color: #388e3c;
 }
 </style>

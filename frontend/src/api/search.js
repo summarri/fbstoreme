@@ -43,6 +43,19 @@ export default async function search(base, sources, query, largest = false, extr
   }
 }
 
+export async function contentSearch(source, query, scope) {
+  try {
+    const params = { source, query };
+    if (scope) params.scope = scope;
+    const apiPath = getApiPath("tools/content-search", params);
+    const res = await fetchURL(apiPath);
+    return res.json();
+  } catch (err) {
+    notify.showError(err.message || "Content search failed");
+    throw err;
+  }
+}
+
 export async function findDuplicates(base, source, minSizeMb, useChecksum = false) {
   try {
     if (!base.endsWith("/")) {

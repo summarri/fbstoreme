@@ -34,6 +34,7 @@ import FileLoading from "@/views/settings/FileLoading.vue";
 import ApiKeys from "@/views/settings/Api.vue";
 import SystemAdmin from "@/views/settings/SystemAdmin.vue";
 import NotificationsSettings from "@/views/settings/Notifications.vue";
+import WebdavConfig from "@/views/settings/WebdavConfig.vue";
 import LoadingSpinner from "@/components/LoadingSpinner.vue";
 export default {
   name: "settings",
@@ -48,6 +49,7 @@ export default {
     UserSettings,
     SystemAdmin,
     NotificationsSettings,
+    WebdavConfig,
     LoadingSpinner,
   },
   data() {

@@ -36,7 +36,16 @@ func initPostgres() (database.Store, bool, error) {
 	_ = store.GetAccess().LoadFromDB()
 	store.GetShare().LoadShareCacheFromDB()
 	userStore = store.GetUsers()
-	return store, true, nil
+
+	// Check if this is a first-run (no users in DB) and run setup if so
+	existingUsers, err := userStore.Gets()
+	hasUsers := err == nil && len(existingUsers) > 0
+	if !hasUsers {
+		settings.Env.IsFirstLoad = true
+		quickSetup(store)
+	}
+
+	return store, hasUsers, nil
 }
 
 func initBolt(path string) (database.Store, bool, error) {

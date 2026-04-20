@@ -156,6 +156,8 @@
       :class="{ 'dark-mode': isDarkMode }"
     >
       <action icon="info" :label="$t('general.info')" @action="showInfoPrompt"/>
+      <action v-if="selectedCount === 1 && !isShare" icon="comment" label="Comments" @action="showCommentsPanel"/>
+      <action v-if="selectedCount === 1 && !isShare && !firstSelectedIsDir" icon="history" label="Version History" @action="showVersionsDrawer"/>
       <action v-if="showGoToRaw" icon="open_in_new" :label="$t('general.openFile')" @action="goToRaw()" />
       <action v-if="shouldShowParentFolder()" icon="folder" :label="$t('buttons.openParentFolder')" @action="openParentFolder" />
       <action v-if="isPreview && permissions.modify" icon="mode_edit" :label="$t('general.rename')" @action="showRenamePromptForPreview" />
@@ -235,6 +237,9 @@ export default {
     },
     firstSelected() {
       return this.providedItems[0] || null;
+    },
+    firstSelectedIsDir() {
+      return this.firstSelected?.isDir || false;
     },
     showWatch() {
       return this.hasDownload && !this.req.isDir && !this.isShare;
@@ -436,6 +441,26 @@ export default {
     }
   },
   methods: {
+    showCommentsPanel() {
+      const item = this.firstSelected;
+      if (!item) return;
+      mutations.closeHovers();
+      state.commentsPanel = {
+        visible: true,
+        source: item.source || state.sources?.current || '',
+        path: item.path || '',
+      };
+    },
+    showVersionsDrawer() {
+      const item = this.firstSelected;
+      if (!item || item.isDir) return;
+      mutations.closeHovers();
+      state.versionsDrawer = {
+        visible: true,
+        source: item.source || state.sources?.current || '',
+        path: item.path || '',
+      };
+    },
     showInfoPrompt() {
       if (!this.isPreview) {
         mutations.closeHovers();

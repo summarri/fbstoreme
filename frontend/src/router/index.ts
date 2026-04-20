@@ -5,6 +5,8 @@ import Files from "@/views/Files.vue";
 import Settings from "@/views/Settings.vue";
 import Errors from "@/views/Errors.vue";
 import Tools from "@/views/Tools.vue";
+import Dashboard from "@/views/Dashboard.vue";
+import Trash from "@/views/Trash.vue";
 import { globalVars } from "@/utils/constants";
 import { getters, state } from "@/store";
 import { mutations } from "@/store";
@@ -15,6 +17,8 @@ import i18n from "@/i18n";
 const titles = {
   Login: i18n.global.t("general.login"),
   Share: i18n.global.t("general.share"),
+  Dashboard: "Dashboard",
+  Trash: "Trash",
   Files: i18n.global.t("general.files"),
   Tools: i18n.global.t("tools.title"),
   ChildTool: i18n.global.t("tools.title"),
@@ -58,6 +62,34 @@ const routes: RouteRecordRaw[] = [
         path: ":path*",
         name: "PublicShare",
         component: Files,
+      },
+    ],
+  },
+  {
+    path: "/dashboard",
+    component: Layout,
+    meta: {
+      requiresAuth: true,
+    },
+    children: [
+      {
+        path: "",
+        name: "Dashboard",
+        component: Dashboard,
+      },
+    ],
+  },
+  {
+    path: "/trash",
+    component: Layout,
+    meta: {
+      requiresAuth: true,
+    },
+    children: [
+      {
+        path: "",
+        name: "Trash",
+        component: Trash,
       },
     ],
   },
@@ -218,7 +250,7 @@ router.beforeResolve(async (to, from, next) => {
   }
 
   if (to.path.endsWith("/login") && getters.isLoggedIn()) {
-    next({ path: "/files/" });
+    next({ path: "/dashboard" });
     return;
   }
 

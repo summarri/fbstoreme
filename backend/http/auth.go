@@ -316,31 +316,42 @@ func logoutHandler(w http.ResponseWriter, r *http.Request, d *requestContext) (i
 // @Failure 409 {object} map[string]string "Conflict - user already exists"
 // @Failure 500 {object} map[string]string "Internal server error"
 // @Router /api/auth/signup [post]
+type signupRequest struct {
+	Username string `json:"username"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
 func signupHandler(w http.ResponseWriter, r *http.Request, d *requestContext) (int, error) {
 	if !settings.Config.Auth.Methods.PasswordAuth.Signup {
 		return http.StatusMethodNotAllowed, fmt.Errorf("signup is disabled")
 	}
 
-	// Get credentials from query parameters
-	username := r.URL.Query().Get("username")
-	password := r.URL.Query().Get("password")
+	var req signupRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		return http.StatusBadRequest, fmt.Errorf("invalid request body")
+	}
 
-	// Validate that we have both username and password
-	if username == "" || password == "" {
+	if req.Username == "" || req.Password == "" {
 		return http.StatusBadRequest, fmt.Errorf("username and password are required")
 	}
 
+	// Basic email format check
+	if req.Email != "" && (!strings.Contains(req.Email, "@") || !strings.Contains(req.Email, ".")) {
+		return http.StatusBadRequest, fmt.Errorf("invalid email address")
+	}
+
 	user := users.User{
-		Username: username,
+		Username: req.Username,
 		NonAdminEditable: users.NonAdminEditable{
-			Password: password,
+			Password: req.Password,
+			Email:    req.Email,
 		},
 		LoginMethod: users.LoginMethodPassword,
 	}
 	err := storage.CreateUser(user, settings.ConvertPermissionsToUsers(settings.Config.UserDefaults.Permissions))
 	if err != nil {
 		logger.Debug(err.Error())
-		// Return the actual error message instead of a generic one
 		return http.StatusBadRequest, err
 	}
 	return 201, nil

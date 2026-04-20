@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FB StoreMe — Dashboard Mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+<style>
+/* ═══════════════════════════════════════════
+   TOKENS
+═══════════════════════════════════════════ */
+:root {
+  --blue:    #3b82f6;
+  --green:   #22c55e;
+  --orange:  #f97316;
+  --purple:  #a855f7;
+  --red:     #ef4444;
+  --yellow:  #eab308;
+}
+
+[data-theme="dark"] {
+  --bg:           #0f1117;
+  --surface:      #1a1d27;
+  --surface2:     #22263a;
+  --border:       rgba(255,255,255,0.07);
+  --text:         #e2e8f0;
+  --textSub:      #8892a4;
+  --textMuted:    #4b5563;
+  --primary:      #3b82f6;
+  --primaryGlow:  rgba(59,130,246,0.15);
+  --sidebarBg:    #13151f;
+  --sidebarActive:#1e2235;
+  --scrollbar:    #2a2d3e;
+}
+
+[data-theme="light"] {
+  --bg:           #f4f6fb;
+  --surface:      #ffffff;
+  --surface2:     #f1f5f9;
+  --border:       rgba(0,0,0,0.07);
+  --text:         #1e293b;
+  --textSub:      #64748b;
+  --textMuted:    #94a3b8;
+  --primary:      #3b82f6;
+  --primaryGlow:  rgba(59,130,246,0.1);
+  --sidebarBg:    #ffffff;
+  --sidebarActive:#f0f4ff;
+  --scrollbar:    #e2e8f0;
+}
+
+/* ═══════════════════════════════════════════
+   RESET & BASE
+═══════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ═══════════════════════════════════════════
+   SIDEBAR
+═══════════════════════════════════════════ */
+.sidebar {
+  width: 220px;
+  flex-shrink: 0;
+  background: var(--sidebarBg);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 18px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.brand-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #3b82f6, #6366f1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 17px;
+}
+
+.brand-name {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.sidebar-nav {
+  flex: 1;
+  padding: 12px 10px;
+  overflow-y: auto;
+}
+
+.nav-section-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--textMuted);
+  padding: 10px 8px 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--textSub);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s;
+  user-select: none;
+  margin-bottom: 1px;
+}
+
+.nav-item:hover { background: var(--surface2); color: var(--text); }
+.nav-item.active {
+  background: var(--sidebarActive);
+  color: var(--primary);
+}
+
+.nav-item .material-symbols-outlined {
+  font-size: 19px;
+  flex-shrink: 0;
+}
+
+.sidebar-footer {
+  padding: 14px 14px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.storage-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--textSub);
+  margin-bottom: 7px;
+}
+
+.storage-label span:last-child { color: var(--text); font-weight: 600; }
+
+.storage-bar {
+  height: 5px;
+  border-radius: 99px;
+  background: var(--surface2);
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.storage-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #3b82f6, #6366f1);
+  width: 58%;
+}
+
+.user-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 10px;
+}
+
+.avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6366f1, #a855f7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.user-info { flex: 1; min-width: 0; }
+.user-name { font-size: 12.5px; font-weight: 600; truncate: ellipsis; white-space: nowrap; overflow: hidden; }
+.user-role { font-size: 11px; color: var(--textMuted); }
+
+/* ═══════════════════════════════════════════
+   MAIN CONTENT
+═══════════════════════════════════════════ */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.topbar-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.topbar-title .material-symbols-outlined { font-size: 20px; color: var(--primary); }
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.theme-toggle {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--textSub);
+  font-size: 17px;
+  transition: background 0.15s;
+}
+
+.theme-toggle:hover { background: var(--border); color: var(--text); }
+
+.date-badge {
+  font-size: 12px;
+  color: var(--textSub);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 10px;
+}
+
+/* ═══════════════════════════════════════════
+   SCROLL CONTAINER
+═══════════════════════════════════════════ */
+.content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.content::-webkit-scrollbar { width: 6px; }
+.content::-webkit-scrollbar-track { background: transparent; }
+.content::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 3px; }
+
+/* ═══════════════════════════════════════════
+   CARDS GRID
+═══════════════════════════════════════════ */
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.type-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: box-shadow 0.2s;
+}
+
+.type-card:hover { box-shadow: 0 4px 24px rgba(0,0,0,0.15); }
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.card-icon-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card-icon-wrap .material-symbols-outlined { font-size: 19px; }
+
+.card-trend {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 99px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.trend-up   { background: rgba(34,197,94,0.12);  color: #22c55e; }
+.trend-down { background: rgba(239,68,68,0.12);   color: #ef4444; }
+.trend-flat { background: rgba(148,163,184,0.12); color: #94a3b8; }
+
+.card-bytes {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.card-bytes span { font-size: 14px; font-weight: 500; color: var(--textSub); }
+
+.card-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--textMuted);
+}
+
+.card-bar-wrap {
+  height: 3px;
+  border-radius: 99px;
+  background: var(--surface2);
+  overflow: hidden;
+}
+
+.card-bar {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.6s ease;
+}
+
+/* type colors */
+.doc  .card-icon-wrap { background: rgba(59,130,246,0.12); color: #3b82f6; }
+.doc  .card-bar       { background: #3b82f6; }
+.img  .card-icon-wrap { background: rgba(34,197,94,0.12);  color: #22c55e; }
+.img  .card-bar       { background: #22c55e; }
+.vid  .card-icon-wrap { background: rgba(249,115,22,0.12); color: #f97316; }
+.vid  .card-bar       { background: #f97316; }
+.oth  .card-icon-wrap { background: rgba(168,85,247,0.12); color: #a855f7; }
+.oth  .card-bar       { background: #a855f7; }
+
+/* ═══════════════════════════════════════════
+   STORAGE BAR SECTION
+═══════════════════════════════════════════ */
+.section-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px 22px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.section-sub {
+  font-size: 12px;
+  color: var(--textSub);
+}
+
+.seg-bar {
+  display: flex;
+  height: 12px;
+  border-radius: 99px;
+  overflow: hidden;
+  gap: 2px;
+  margin-bottom: 12px;
+}
+
+.seg-bar-item { border-radius: 99px; }
+
+.seg-legend {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--textSub);
+}
+
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ═══════════════════════════════════════════
+   TWO-COL CHARTS ROW
+═══════════════════════════════════════════ */
+.charts-row {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 16px;
+}
+
+.chart-controls {
+  display: flex;
+  gap: 4px;
+}
+
+.period-btn {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 11px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--textSub);
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: inherit;
+}
+
+.period-btn:hover { background: var(--surface2); color: var(--text); }
+.period-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.chart-area {
+  position: relative;
+  margin-top: 12px;
+}
+
+canvas { display: block; }
+
+.chart-x-labels {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0 0;
+  font-size: 11px;
+  color: var(--textMuted);
+}
+
+/* ═══════════════════════════════════════════
+   MINI STAT CARDS (right column)
+═══════════════════════════════════════════ */
+.stats-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mini-stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.mini-stat-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.mini-stat-body { flex: 1; }
+.mini-stat-value { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.mini-stat-label { font-size: 12px; color: var(--textSub); margin-top: 1px; }
+
+/* ═══════════════════════════════════════════
+   RECENT FILES TABLE
+═══════════════════════════════════════════ */
+.table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.view-all {
+  font-size: 12px;
+  color: var(--primary);
+  cursor: pointer;
+  text-decoration: none;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.view-all:hover { opacity: 0.8; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+thead th {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--textMuted);
+  text-align: left;
+  padding: 0 12px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+tbody tr {
+  border-bottom: 1px solid var(--border);
+  transition: background 0.12s;
+  cursor: pointer;
+}
+
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: var(--surface2); }
+
+tbody td {
+  padding: 12px 12px;
+  font-size: 13px;
+}
+
+.file-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.file-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.file-name { font-weight: 500; }
+.file-path { font-size: 11px; color: var(--textMuted); }
+
+.type-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 5px;
+}
+
+.size-text { color: var(--textSub); font-variant-numeric: tabular-nums; }
+.time-text { color: var(--textMuted); font-size: 12px; }
+
+/* ═══════════════════════════════════════════
+   UTILITIES
+═══════════════════════════════════════════ */
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+}
+
+.fill { font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+</style>
+</head>
+<body>
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon"><span class="material-symbols-outlined" style="font-size:18px">folder_open</span></div>
+    <span class="brand-name">FB StoreMe</span>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Main</div>
+
+    <div class="nav-item active">
+      <span class="material-symbols-outlined fill">dashboard</span>
+      Dashboard
+    </div>
+    <div class="nav-item">
+      <span class="material-symbols-outlined">folder_open</span>
+      Files
+    </div>
+    <div class="nav-item">
+      <span class="material-symbols-outlined">build</span>
+      Tools
+    </div>
+
+    <div class="nav-section-label" style="margin-top:8px">Account</div>
+    <div class="nav-item">
+      <span class="material-symbols-outlined">share</span>
+      Shared Links
+    </div>
+    <div class="nav-item">
+      <span class="material-symbols-outlined">settings</span>
+      Settings
+    </div>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="storage-label">
+      <span>Storage used</span>
+      <span>58%</span>
+    </div>
+    <div class="storage-bar"><div class="storage-bar-fill"></div></div>
+    <div style="font-size:11px;color:var(--textMuted);margin-bottom:10px">146 GB of 250 GB used</div>
+    <div class="user-row">
+      <div class="avatar">AD</div>
+      <div class="user-info">
+        <div class="user-name">admin</div>
+        <div class="user-role">Administrator</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN ═══ -->
+<div class="main">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="topbar-title">
+      <span class="material-symbols-outlined fill">dashboard</span>
+      Dashboard
+    </div>
+    <div class="topbar-right">
+      <div class="date-badge">Apr 1, 2025 — Apr 13, 2025</div>
+      <div class="theme-toggle" onclick="toggleTheme()" title="Toggle theme">
+        <span class="material-symbols-outlined" id="themeIcon">dark_mode</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scrollable content -->
+  <div class="content">
+
+    <!-- ── File type cards ── -->
+    <div class="cards-grid">
+      <!-- Documents -->
+      <div class="type-card doc">
+        <div class="card-header">
+          <div class="card-icon-wrap"><span class="material-symbols-outlined">description</span></div>
+          <div class="card-trend trend-up">
+            <span class="material-symbols-outlined" style="font-size:13px">trending_up</span>+18%
+          </div>
+        </div>
+        <div>
+          <div class="card-bytes">42.3 <span>GB</span></div>
+          <div class="card-meta"><span>Documents</span><span>1,840 files</span></div>
+        </div>
+        <div class="card-bar-wrap"><div class="card-bar" style="width:33%"></div></div>
+      </div>
+
+      <!-- Images -->
+      <div class="type-card img">
+        <div class="card-header">
+          <div class="card-icon-wrap"><span class="material-symbols-outlined">image</span></div>
+          <div class="card-trend trend-up">
+            <span class="material-symbols-outlined" style="font-size:13px">trending_up</span>+7%
+          </div>
+        </div>
+        <div>
+          <div class="card-bytes">28.1 <span>GB</span></div>
+          <div class="card-meta"><span>Images</span><span>12,445 files</span></div>
+        </div>
+        <div class="card-bar-wrap"><div class="card-bar" style="width:22%"></div></div>
+      </div>
+
+      <!-- Videos -->
+      <div class="type-card vid">
+        <div class="card-header">
+          <div class="card-icon-wrap"><span class="material-symbols-outlined">videocam</span></div>
+          <div class="card-trend trend-down">
+            <span class="material-symbols-outlined" style="font-size:13px">trending_down</span>-3%
+          </div>
+        </div>
+        <div>
+          <div class="card-bytes">61.7 <span>GB</span></div>
+          <div class="card-meta"><span>Videos</span><span>214 files</span></div>
+        </div>
+        <div class="card-bar-wrap"><div class="card-bar" style="width:48%"></div></div>
+      </div>
+
+      <!-- Other -->
+      <div class="type-card oth">
+        <div class="card-header">
+          <div class="card-icon-wrap"><span class="material-symbols-outlined">folder_zip</span></div>
+          <div class="card-trend trend-flat">
+            <span class="material-symbols-outlined" style="font-size:13px">trending_flat</span>0%
+          </div>
+        </div>
+        <div>
+          <div class="card-bytes">14.2 <span>GB</span></div>
+          <div class="card-meta"><span>Other</span><span>573 files</span></div>
+        </div>
+        <div class="card-bar-wrap"><div class="card-bar" style="width:11%"></div></div>
+      </div>
+    </div>
+
+    <!-- ── Segmented storage bar ── -->
+    <div class="section-card">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Storage Breakdown</div>
+          <div class="section-sub" style="margin-top:2px">146.3 GB used of 250 GB total</div>
+        </div>
+        <div style="font-size:13px;color:var(--textSub)">41.7 GB free</div>
+      </div>
+
+      <div class="seg-bar">
+        <div class="seg-bar-item" style="width:29%;background:#3b82f6"></div>
+        <div class="seg-bar-item" style="width:19%;background:#22c55e"></div>
+        <div class="seg-bar-item" style="width:42%;background:#f97316"></div>
+        <div class="seg-bar-item" style="width:10%;background:#a855f7"></div>
+        <div class="seg-bar-item" style="flex:1;background:var(--surface2)"></div>
+      </div>
+
+      <div class="seg-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#3b82f6"></div>Documents — 42.3 GB</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#22c55e"></div>Images — 28.1 GB</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f97316"></div>Videos — 61.7 GB</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#a855f7"></div>Other — 14.2 GB</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--surface2);border:1px solid var(--border)"></div>Free — 41.7 GB</div>
+      </div>
+    </div>
+
+    <!-- ── Charts row ── -->
+    <div class="charts-row">
+
+      <!-- Upload activity -->
+      <div class="section-card" style="display:flex;flex-direction:column;">
+        <div class="section-header">
+          <div class="section-title">Upload Activity</div>
+          <div class="chart-controls">
+            <button class="period-btn" onclick="setPeriod('7d',this)">7 Days</button>
+            <button class="period-btn" onclick="setPeriod('30d',this)">30 Days</button>
+            <button class="period-btn active" onclick="setPeriod('6m',this)">6 Months</button>
+            <button class="period-btn" onclick="setPeriod('12m',this)">12 Months</button>
+          </div>
+        </div>
+        <div class="chart-area">
+          <canvas id="lineChart" height="170"></canvas>
+          <div class="chart-x-labels" id="xLabels"></div>
+        </div>
+      </div>
+
+      <!-- Right stats column -->
+      <div class="stats-col">
+        <div class="mini-stat">
+          <div class="mini-stat-icon" style="background:rgba(59,130,246,0.12);color:#3b82f6">
+            <span class="material-symbols-outlined">upload_file</span>
+          </div>
+          <div class="mini-stat-body">
+            <div class="mini-stat-value">2,341</div>
+            <div class="mini-stat-label">Total files indexed</div>
+          </div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-icon" style="background:rgba(34,197,94,0.12);color:#22c55e">
+            <span class="material-symbols-outlined">calendar_month</span>
+          </div>
+          <div class="mini-stat-body">
+            <div class="mini-stat-value">83</div>
+            <div class="mini-stat-label">Uploads this month</div>
+          </div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-icon" style="background:rgba(249,115,22,0.12);color:#f97316">
+            <span class="material-symbols-outlined">folder_shared</span>
+          </div>
+          <div class="mini-stat-body">
+            <div class="mini-stat-value">12</div>
+            <div class="mini-stat-label">Active share links</div>
+          </div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-icon" style="background:rgba(168,85,247,0.12);color:#a855f7">
+            <span class="material-symbols-outlined">avg_pace</span>
+          </div>
+          <div class="mini-stat-body">
+            <div class="mini-stat-value">4.2 MB</div>
+            <div class="mini-stat-label">Avg file size</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Recent files ── -->
+    <div class="section-card">
+      <div class="table-header">
+        <div class="section-title">Recent Files</div>
+        <a class="view-all" href="#">
+          View all <span class="material-symbols-outlined" style="font-size:14px">arrow_forward</span>
+        </a>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Size</th>
+            <th>Modified</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <div class="file-cell">
+                <div class="file-icon" style="background:rgba(59,130,246,0.12);color:#3b82f6">
+                  <span class="material-symbols-outlined" style="font-size:17px">picture_as_pdf</span>
+                </div>
+                <div>
+                  <div class="file-name">Q1-2025-Report.pdf</div>
+                  <div class="file-path">/documents/reports/</div>
+                </div>
+              </div>
+            </td>
+            <td><span class="type-badge" style="background:rgba(59,130,246,0.12);color:#3b82f6">Document</span></td>
+            <td class="size-text">5.2 MB</td>
+            <td class="time-text">2 hours ago</td>
+          </tr>
+          <tr>
+            <td>
+              <div class="file-cell">
+                <div class="file-icon" style="background:rgba(34,197,94,0.12);color:#22c55e">
+                  <span class="material-symbols-outlined" style="font-size:17px">image</span>
+                </div>
+                <div>
+                  <div class="file-name">product-hero-v3.png</div>
+                  <div class="file-path">/images/marketing/</div>
+                </div>
+              </div>
+            </td>
+            <td><span class="type-badge" style="background:rgba(34,197,94,0.12);color:#22c55e">Image</span></td>
+            <td class="size-text">3.8 MB</td>
+            <td class="time-text">Yesterday</td>
+          </tr>
+          <tr>
+            <td>
+              <div class="file-cell">
+                <div class="file-icon" style="background:rgba(249,115,22,0.12);color:#f97316">
+                  <span class="material-symbols-outlined" style="font-size:17px">videocam</span>
+                </div>
+                <div>
+                  <div class="file-name">onboarding-2025.mp4</div>
+                  <div class="file-path">/videos/hr/</div>
+                </div>
+              </div>
+            </td>
+            <td><span class="type-badge" style="background:rgba(249,115,22,0.12);color:#f97316">Video</span></td>
+            <td class="size-text">248 MB</td>
+            <td class="time-text">2 days ago</td>
+          </tr>
+          <tr>
+            <td>
+              <div class="file-cell">
+                <div class="file-icon" style="background:rgba(168,85,247,0.12);color:#a855f7">
+                  <span class="material-symbols-outlined" style="font-size:17px">folder_zip</span>
+                </div>
+                <div>
+                  <div class="file-name">source-backup-apr.zip</div>
+                  <div class="file-path">/backups/</div>
+                </div>
+              </div>
+            </td>
+            <td><span class="type-badge" style="background:rgba(168,85,247,0.12);color:#a855f7">Archive</span></td>
+            <td class="size-text">1.1 GB</td>
+            <td class="time-text">3 days ago</td>
+          </tr>
+          <tr>
+            <td>
+              <div class="file-cell">
+                <div class="file-icon" style="background:rgba(59,130,246,0.12);color:#3b82f6">
+                  <span class="material-symbols-outlined" style="font-size:17px">table_chart</span>
+                </div>
+                <div>
+                  <div class="file-name">budget-fy2025.xlsx</div>
+                  <div class="file-path">/documents/finance/</div>
+                </div>
+              </div>
+            </td>
+            <td><span class="type-badge" style="background:rgba(59,130,246,0.12);color:#3b82f6">Document</span></td>
+            <td class="size-text">892 KB</td>
+            <td class="time-text">4 days ago</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div style="height:8px"></div>
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<script>
+/* ── Theme toggle ── */
+function toggleTheme() {
+  const html = document.documentElement;
+  const isDark = html.getAttribute('data-theme') === 'dark';
+  html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  document.getElementById('themeIcon').textContent = isDark ? 'light_mode' : 'dark_mode';
+  drawChart(currentPeriod);
+}
+
+/* ── Chart data ── */
+const periods = {
+  '7d':  { labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+            data: [12,8,24,18,31,14,9].map(x=>x*1024*1024) },
+  '30d': { labels: ['W1','W2','W3','W4'], data: [240,310,185,420].map(x=>x*1024*1024) },
+  '6m':  { labels: ['Nov','Dec','Jan','Feb','Mar','Apr'],
+            data: [2.1,1.8,3.4,2.9,4.1,3.7].map(x=>x*1024*1024*1024) },
+  '12m': { labels: ['May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar','Apr'],
+            data: [1.2,1.8,2.1,1.5,2.4,1.9,2.1,1.8,3.4,2.9,4.1,3.7].map(x=>x*1024*1024*1024) },
+};
+
+let currentPeriod = '6m';
+
+function setPeriod(p, btn) {
+  currentPeriod = p;
+  document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  drawChart(p);
+}
+
+function fmtBytes(b) {
+  if (b >= 1e9) return (b/1e9).toFixed(1)+' GB';
+  if (b >= 1e6) return (b/1e6).toFixed(0)+' MB';
+  return (b/1e3).toFixed(0)+' KB';
+}
+
+function drawChart(period) {
+  const canvas = document.getElementById('lineChart');
+  if (!canvas) return;
+  const { labels, data } = periods[period];
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = canvas.parentElement.clientWidth;
+  const cssH = 170;
+  canvas.width = cssW * dpr;
+  canvas.height = cssH * dpr;
+  canvas.style.width = cssW + 'px';
+  canvas.style.height = cssH + 'px';
+
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, cssW, cssH);
+
+  const pad = { top: 16, right: 16, bottom: 8, left: 58 };
+  const w = cssW - pad.left - pad.right;
+  const h = cssH - pad.top - pad.bottom;
+  const maxVal = Math.max(...data, 1);
+
+  const gridColor  = dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  const labelColor = dark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.35)';
+  const lineColor  = '#3b82f6';
+
+  /* grid */
+  ctx.strokeStyle = gridColor;
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.top + (i / 4) * h;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + w, y); ctx.stroke();
+    ctx.fillStyle = labelColor;
+    ctx.font = '10px Inter, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(fmtBytes(maxVal * (1 - i / 4)), pad.left - 6, y + 3.5);
+  }
+
+  /* points */
+  const pts = data.map((d, i) => ({
+    x: pad.left + (data.length > 1 ? (i / (data.length - 1)) * w : w / 2),
+    y: pad.top + h - (d / maxVal) * h,
+  }));
+
+  /* fill */
+  const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + h);
+  grad.addColorStop(0, 'rgba(59,130,246,0.25)');
+  grad.addColorStop(1, 'rgba(59,130,246,0.02)');
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) {
+    const cpx = (pts[i-1].x + pts[i].x) / 2;
+    ctx.bezierCurveTo(cpx, pts[i-1].y, cpx, pts[i].y, pts[i].x, pts[i].y);
+  }
+  ctx.lineTo(pts[pts.length-1].x, pad.top + h);
+  ctx.lineTo(pts[0].x, pad.top + h);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  /* line */
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) {
+    const cpx = (pts[i-1].x + pts[i].x) / 2;
+    ctx.bezierCurveTo(cpx, pts[i-1].y, cpx, pts[i].y, pts[i].x, pts[i].y);
+  }
+  ctx.strokeStyle = lineColor;
+  ctx.lineWidth = 2.5;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  /* dots */
+  pts.forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = lineColor;
+    ctx.fill();
+    ctx.strokeStyle = dark ? '#1a1d27' : '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  /* x labels */
+  document.getElementById('xLabels').innerHTML =
+    labels.map(l => `<span>${l}</span>`).join('');
+}
+
+/* init */
+window.addEventListener('load', () => drawChart('6m'));
+window.addEventListener('resize', () => drawChart(currentPeriod));
+</script>
+</body>
+</html>
