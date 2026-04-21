@@ -793,65 +793,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/auth/signup": {
-            "post": {
-                "description": "Register a new user account with a username and password.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Auth"
-                ],
-                "summary": "User signup",
-                "responses": {
-                    "201": {
-                        "description": "User created successfully",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad request - invalid input",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "405": {
-                        "description": "Method not allowed - signup is disabled",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict - user already exists",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    }
-                }
-            }
-        },
         "/api/auth/token": {
             "get": {
                 "description": "Get a specific API token.",
@@ -1069,6 +1010,140 @@ const docTemplate = `{
                             "additionalProperties": {
                                 "type": "string"
                             }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/comments": {
+            "get": {
+                "description": "Returns all comments for the specified file.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Comments"
+                ],
+                "summary": "List file comments",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Source name",
+                        "name": "source",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "File path relative to source",
+                        "name": "path",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/http.FileComment"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Adds a comment to the specified file.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Comments"
+                ],
+                "summary": "Add file comment",
+                "parameters": [
+                    {
+                        "description": "Comment body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/http.commentsAddRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created comment",
+                        "schema": {
+                            "$ref": "#/definitions/http.FileComment"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "Deletes a comment from the specified file. Users can only delete their own comments; admins can delete any.",
+                "tags": [
+                    "Comments"
+                ],
+                "summary": "Delete file comment",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Source name",
+                        "name": "source",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "File path relative to source",
+                        "name": "path",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Comment ID to delete",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Comment deleted"
+                    }
+                }
+            }
+        },
+        "/api/dashboard": {
+            "get": {
+                "description": "Returns file-type breakdown, upload activity, and recent files.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Get dashboard stats",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Time period: 7d, 30d, 6m (default), 12m",
+                        "name": "period",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/http.DashboardStats"
                         }
                     }
                 }
@@ -2892,6 +2967,129 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/trash": {
+            "get": {
+                "description": "Returns all items currently in the trash for the specified source.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trash"
+                ],
+                "summary": "List trash items",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Source name",
+                        "name": "source",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of trash items",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/http.TrashItem"
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "Permanently deletes a specific item from the trash.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trash"
+                ],
+                "summary": "Permanently delete trash item",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Source name",
+                        "name": "source",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Item name in trash",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Item permanently deleted"
+                    }
+                }
+            }
+        },
+        "/api/trash/empty": {
+            "delete": {
+                "description": "Permanently deletes all items in the trash for the specified source.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trash"
+                ],
+                "summary": "Empty trash",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Source name",
+                        "name": "source",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Trash emptied"
+                    }
+                }
+            }
+        },
+        "/api/trash/restore": {
+            "post": {
+                "description": "Moves a trashed item back to its original location.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trash"
+                ],
+                "summary": "Restore trash item",
+                "parameters": [
+                    {
+                        "description": "Item to restore",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/http.trashRestoreRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Item restored"
+                    }
+                }
+            }
+        },
         "/api/users": {
             "get": {
                 "description": "Returns a user's details based on their ID, or all users if no id is provided.",
@@ -4000,6 +4198,56 @@ const docTemplate = `{
                 }
             }
         },
+        "http.DashboardStats": {
+            "type": "object",
+            "properties": {
+                "avgFileSize": {
+                    "type": "integer"
+                },
+                "documentsBytes": {
+                    "type": "integer"
+                },
+                "documentsCount": {
+                    "type": "integer"
+                },
+                "imagesBytes": {
+                    "type": "integer"
+                },
+                "imagesCount": {
+                    "type": "integer"
+                },
+                "otherBytes": {
+                    "type": "integer"
+                },
+                "otherCount": {
+                    "type": "integer"
+                },
+                "recentFiles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/http.RecentFile"
+                    }
+                },
+                "totalBytes": {
+                    "type": "integer"
+                },
+                "totalFiles": {
+                    "type": "integer"
+                },
+                "uploadActivity": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/http.PeriodBucket"
+                    }
+                },
+                "videosBytes": {
+                    "type": "integer"
+                },
+                "videosCount": {
+                    "type": "integer"
+                }
+            }
+        },
         "http.DirectDownloadResponse": {
             "type": "object",
             "properties": {
@@ -4013,6 +4261,26 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "http.FileComment": {
+            "type": "object",
+            "properties": {
+                "createdAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "userId": {
+                    "type": "integer"
+                },
+                "username": {
                     "type": "string"
                 }
             }
@@ -4099,6 +4367,37 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/http.MoveCopyItem"
                     }
+                }
+            }
+        },
+        "http.PeriodBucket": {
+            "type": "object",
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "label": {
+                    "type": "string"
+                }
+            }
+        },
+        "http.RecentFile": {
+            "type": "object",
+            "properties": {
+                "modTime": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "type": {
+                    "type": "string"
                 }
             }
         },
@@ -4281,6 +4580,30 @@ const docTemplate = `{
                 }
             }
         },
+        "http.TrashItem": {
+            "type": "object",
+            "properties": {
+                "deletedAt": {
+                    "type": "string"
+                },
+                "isDir": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "originalPath": {
+                    "description": "relative to source root, starts with /",
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "source": {
+                    "type": "string"
+                }
+            }
+        },
         "http.archiveCreateRequest": {
             "type": "object",
             "properties": {
@@ -4313,6 +4636,20 @@ const docTemplate = `{
                 },
                 "toSource": {
                     "description": "Source name where the archive file will be written (optional; default: fromSource). Example: \"backups\"",
+                    "type": "string"
+                }
+            }
+        },
+        "http.commentsAddRequest": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "text": {
                     "type": "string"
                 }
             }
@@ -4390,6 +4727,18 @@ const docTemplate = `{
                             "$ref": "#/definitions/http.fileWatchMetadata"
                         }
                     ]
+                }
+            }
+        },
+        "http.trashRestoreRequest": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "description": "name in .trash/ folder (as returned by list)",
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
                 }
             }
         },
@@ -5267,6 +5616,10 @@ const docTemplate = `{
                     "description": "path to the database file",
                     "type": "string"
                 },
+                "databaseType": {
+                    "description": "\"bolt\" or \"postgres\" (default: \"bolt\")",
+                    "type": "string"
+                },
                 "disablePreviewResize": {
                     "description": "disable resizing of previews for faster loading over slow connections",
                     "type": "boolean"
@@ -5336,6 +5689,10 @@ const docTemplate = `{
                 "port": {
                     "description": "port to listen on",
                     "type": "integer"
+                },
+                "postgresUrl": {
+                    "description": "postgres connection string (used when databaseType is \"postgres\")",
+                    "type": "string"
                 },
                 "socket": {
                     "description": "socket to listen on",
@@ -6440,6 +6797,10 @@ const docTemplate = `{
                 "editorQuickSave": {
                     "description": "show quick save button in editor",
                     "type": "boolean"
+                },
+                "email": {
+                    "description": "user email address",
+                    "type": "string"
                 },
                 "fileLoading": {
                     "description": "upload and download settings",

@@ -73,6 +73,7 @@ jobs:
         run: |
           INSTANCE_ID="${{ vars.EC2_INSTANCE_ID }}"
           IMAGE="${{ steps.ecr-login.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}"
+          CONFIGMAP_B64=$(base64 -w0 IAC/k8s/configsecret.template.yaml)
 
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids "$INSTANCE_ID" \
@@ -81,6 +82,7 @@ jobs:
               \"export KUBECONFIG=/etc/rancher/k3s/k3s.yaml\",
               \"ECR_REGISTRY=\$(echo '$IMAGE' | cut -d/ -f1)\",
               \"aws ecr get-login-password --region ${{ env.AWS_REGION }} | docker login --username AWS --password-stdin \$ECR_REGISTRY\",
+              \"echo '$CONFIGMAP_B64' | base64 -d > /opt/k8s/configsecret.template.yaml\",
               \"kubectl apply -f /opt/k8s/namespace.yaml\",
               \"kubectl apply -f /opt/k8s/pv.yaml\",
               \"kubectl apply -f /opt/k8s/pvc.yaml\",

@@ -43,6 +43,39 @@ definitions:
           $ref: '#/definitions/http.BulkDeleteItem'
         type: array
     type: object
+  http.DashboardStats:
+    properties:
+      avgFileSize:
+        type: integer
+      documentsBytes:
+        type: integer
+      documentsCount:
+        type: integer
+      imagesBytes:
+        type: integer
+      imagesCount:
+        type: integer
+      otherBytes:
+        type: integer
+      otherCount:
+        type: integer
+      recentFiles:
+        items:
+          $ref: '#/definitions/http.RecentFile'
+        type: array
+      totalBytes:
+        type: integer
+      totalFiles:
+        type: integer
+      uploadActivity:
+        items:
+          $ref: '#/definitions/http.PeriodBucket'
+        type: array
+      videosBytes:
+        type: integer
+      videosCount:
+        type: integer
+    type: object
   http.DirectDownloadResponse:
     properties:
       hash:
@@ -52,6 +85,19 @@ definitions:
       status:
         type: string
       url:
+        type: string
+    type: object
+  http.FileComment:
+    properties:
+      createdAt:
+        type: string
+      id:
+        type: string
+      text:
+        type: string
+      userId:
+        type: integer
+      username:
         type: string
     type: object
   http.GroupListResponse:
@@ -109,6 +155,26 @@ definitions:
         items:
           $ref: '#/definitions/http.MoveCopyItem'
         type: array
+    type: object
+  http.PeriodBucket:
+    properties:
+      bytes:
+        type: integer
+      label:
+        type: string
+    type: object
+  http.RecentFile:
+    properties:
+      modTime:
+        type: integer
+      name:
+        type: string
+      path:
+        type: string
+      size:
+        type: integer
+      type:
+        type: string
     type: object
   http.ShareResponse:
     properties:
@@ -238,6 +304,22 @@ definitions:
           "gallery"'
         type: string
     type: object
+  http.TrashItem:
+    properties:
+      deletedAt:
+        type: string
+      isDir:
+        type: boolean
+      name:
+        type: string
+      originalPath:
+        description: relative to source root, starts with /
+        type: string
+      size:
+        type: integer
+      source:
+        type: string
+    type: object
   http.archiveCreateRequest:
     properties:
       compression:
@@ -269,6 +351,15 @@ definitions:
       toSource:
         description: 'Source name where the archive file will be written (optional;
           default: fromSource). Example: "backups"'
+        type: string
+    type: object
+  http.commentsAddRequest:
+    properties:
+      path:
+        type: string
+      source:
+        type: string
+      text:
         type: string
     type: object
   http.duplicateGroup:
@@ -320,6 +411,14 @@ definitions:
         allOf:
         - $ref: '#/definitions/http.fileWatchMetadata'
         description: File metadata for non-text files
+    type: object
+  http.trashRestoreRequest:
+    properties:
+      name:
+        description: name in .trash/ folder (as returned by list)
+        type: string
+      source:
+        type: string
     type: object
   http.unarchiveRequest:
     properties:
@@ -1002,6 +1101,9 @@ definitions:
       database:
         description: path to the database file
         type: string
+      databaseType:
+        description: '"bolt" or "postgres" (default: "bolt")'
+        type: string
       disablePreviewResize:
         description: disable resizing of previews for faster loading over slow connections
         type: boolean
@@ -1054,6 +1156,9 @@ definitions:
       port:
         description: port to listen on
         type: integer
+      postgresUrl:
+        description: postgres connection string (used when databaseType is "postgres")
+        type: string
       socket:
         description: socket to listen on
         type: string
@@ -1861,6 +1966,9 @@ definitions:
       editorQuickSave:
         description: show quick save button in editor
         type: boolean
+      email:
+        description: user email address
+        type: string
       fileLoading:
         allOf:
         - $ref: '#/definitions/users.FileLoading'
@@ -2482,45 +2590,6 @@ paths:
       summary: Renew authentication token
       tags:
       - Auth
-  /api/auth/signup:
-    post:
-      consumes:
-      - application/json
-      description: Register a new user account with a username and password.
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: User created successfully
-          schema:
-            type: string
-        "400":
-          description: Bad request - invalid input
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "405":
-          description: Method not allowed - signup is disabled
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "409":
-          description: Conflict - user already exists
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "500":
-          description: Internal server error
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-      summary: User signup
-      tags:
-      - Auth
   /api/auth/token:
     delete:
       consumes:
@@ -2670,6 +2739,96 @@ paths:
       summary: List API tokens
       tags:
       - Auth
+  /api/comments:
+    delete:
+      description: Deletes a comment from the specified file. Users can only delete
+        their own comments; admins can delete any.
+      parameters:
+      - description: Source name
+        in: query
+        name: source
+        required: true
+        type: string
+      - description: File path relative to source
+        in: query
+        name: path
+        required: true
+        type: string
+      - description: Comment ID to delete
+        in: query
+        name: id
+        required: true
+        type: string
+      responses:
+        "200":
+          description: Comment deleted
+      summary: Delete file comment
+      tags:
+      - Comments
+    get:
+      description: Returns all comments for the specified file.
+      parameters:
+      - description: Source name
+        in: query
+        name: source
+        required: true
+        type: string
+      - description: File path relative to source
+        in: query
+        name: path
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/http.FileComment'
+            type: array
+      summary: List file comments
+      tags:
+      - Comments
+    post:
+      consumes:
+      - application/json
+      description: Adds a comment to the specified file.
+      parameters:
+      - description: Comment body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/http.commentsAddRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created comment
+          schema:
+            $ref: '#/definitions/http.FileComment'
+      summary: Add file comment
+      tags:
+      - Comments
+  /api/dashboard:
+    get:
+      description: Returns file-type breakdown, upload activity, and recent files.
+      parameters:
+      - description: 'Time period: 7d, 30d, 6m (default), 12m'
+        in: query
+        name: period
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/http.DashboardStats'
+      summary: Get dashboard stats
+      tags:
+      - Dashboard
   /api/media/subtitles:
     get:
       consumes:
@@ -3945,6 +4104,87 @@ paths:
       summary: Search Files
       tags:
       - Tools
+  /api/trash:
+    delete:
+      consumes:
+      - application/json
+      description: Permanently deletes a specific item from the trash.
+      parameters:
+      - description: Source name
+        in: query
+        name: source
+        required: true
+        type: string
+      - description: Item name in trash
+        in: query
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Item permanently deleted
+      summary: Permanently delete trash item
+      tags:
+      - Trash
+    get:
+      description: Returns all items currently in the trash for the specified source.
+      parameters:
+      - description: Source name
+        in: query
+        name: source
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of trash items
+          schema:
+            items:
+              $ref: '#/definitions/http.TrashItem'
+            type: array
+      summary: List trash items
+      tags:
+      - Trash
+  /api/trash/empty:
+    delete:
+      description: Permanently deletes all items in the trash for the specified source.
+      parameters:
+      - description: Source name
+        in: query
+        name: source
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Trash emptied
+      summary: Empty trash
+      tags:
+      - Trash
+  /api/trash/restore:
+    post:
+      consumes:
+      - application/json
+      description: Moves a trashed item back to its original location.
+      parameters:
+      - description: Item to restore
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/http.trashRestoreRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Item restored
+      summary: Restore trash item
+      tags:
+      - Trash
   /api/users:
     delete:
       consumes:

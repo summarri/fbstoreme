@@ -19,6 +19,8 @@ server:
       json: false                         # output in json format
       utc: false                          # use UTC time in the output instead of local time
   database: "database.db"                 # path to the database file
+  databaseType: ""                        # "bolt" or "postgres" (default: "bolt")
+  postgresUrl: ""                         # postgres connection string (used when databaseType is "postgres")
   sources:                                #  validate:required,dive
     - path: "/relative/or/absolute/path"  # file system path. (Can be relative)  validate:required
       name: "Source Name"                 # display name

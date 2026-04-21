@@ -381,6 +381,8 @@ export default {
 
     // Helper to get the destination path (from prop or fallback to current request)
     const getDestinationPath = () => props.targetPath || state.req.path;
+    // Helper to get the upload source (from prop or fallback to current request)
+    const getSource = () => props.targetSource || state.req?.source || null;
 
     const processItems = async (items) => {
       const destination = getDestinationPath();
@@ -507,7 +509,7 @@ export default {
       allFiles.forEach(files => filesToUpload.push(...files));
 
       if (filesToUpload.length > 0) {
-        uploadManager.add(destination, filesToUpload);
+        uploadManager.add(destination, filesToUpload, false, getSource());
       }
     };
 
@@ -517,7 +519,7 @@ export default {
         relativePath: file.webkitRelativePath || file.name,
       }));
       if (filesToAdd.length > 0) {
-        uploadManager.add(destination, filesToAdd);
+        uploadManager.add(destination, filesToAdd, false, getSource());
       }
     };
 
