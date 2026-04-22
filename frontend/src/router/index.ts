@@ -7,6 +7,7 @@ import Errors from "@/views/Errors.vue";
 import Tools from "@/views/Tools.vue";
 import Dashboard from "@/views/Dashboard.vue";
 import Trash from "@/views/Trash.vue";
+import Admin from "@/views/Admin.vue";
 import { globalVars } from "@/utils/constants";
 import { getters, state } from "@/store";
 import { mutations } from "@/store";
@@ -15,6 +16,7 @@ import i18n from "@/i18n";
 
 
 const titles = {
+  Admin: "Admin Console",
   Login: i18n.global.t("general.login"),
   Share: i18n.global.t("general.share"),
   Dashboard: "Dashboard",
@@ -39,6 +41,21 @@ const routes: RouteRecordRaw[] = [
     path: "/login",
     name: "Login",
     component: Login,
+  },
+  {
+    path: "/admin",
+    component: Layout,
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+    },
+    children: [
+      {
+        path: "",
+        name: "Admin",
+        component: Admin,
+      },
+    ],
   },
   {
     path: "/share",

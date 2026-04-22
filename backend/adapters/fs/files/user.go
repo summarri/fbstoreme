@@ -2,6 +2,7 @@ package files
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -72,4 +73,28 @@ func MakeUserDirs(u *users.User, disableScopeChange bool) error {
 		u.Scopes[i] = scope
 	}
 	return nil
+}
+
+// GetUserDiskUsage walks all of a user's scoped directories and sums file sizes in bytes.
+func GetUserDiskUsage(u *users.User) int64 {
+	var total int64
+	for _, scope := range u.Scopes {
+		source, ok := settings.Config.Server.SourceMap[scope.Name]
+		if !ok {
+			continue
+		}
+		scopedPath := filepath.Join(source.Path, filepath.FromSlash(scope.Scope))
+		_ = filepath.WalkDir(scopedPath, func(_ string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return nil
+			}
+			info, infoErr := d.Info()
+			if infoErr != nil {
+				return nil
+			}
+			total += info.Size()
+			return nil
+		})
+	}
+	return total
 }

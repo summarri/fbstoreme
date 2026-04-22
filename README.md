@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 <div align="center">
 
   [![Go Report Card](https://goreportcard.com/badge/github.com/gtsteffaniak/filebrowser/backend)](https://goreportcard.com/report/github.com/gtsteffaniak/filebrowser/backend)
@@ -10,8 +9,8 @@
   [![Donate](https://www.paypalobjects.com/en_US/i/btn/btn_donate_SM.gif)](https://github.com/gtsteffaniak/filebrowser/wiki/Q&A#is-there-a-way-to-donate-or-support-this-project)
 
   <img width="150" src="https://github.com/user-attachments/assets/c40b22c9-33da-47b7-bc4c-ce69bb5cc174" title="Logo">
-  <h3>FileBrowser Quantum</h3>
-  The best free self-hosted web-based file manager.
+  <h3>StoreMe</h3>
+  A secure personal file storage platform built on FileBrowser Quantum.
   <br/><br/>
   <img width="800" src="https://github.com/user-attachments/assets/162d7a95-33b7-49bd-976c-dd6822c0d22b">
 </div>
@@ -31,6 +30,69 @@ This version is called "Quantum" because it packs tons of advanced features into
 The goal for this repo is to become the best open-source self-hosted file browsing application that exists -- **all for free**. This repo will always be free and open-source.
 
 Ready to try it out? See [Getting Started Docs](https://filebrowserquantum.com/en/docs/getting-started/).
+
+## StoreMe — Added Features
+
+StoreMe is a customized deployment of FileBrowser Quantum focused on secure, multi-user personal cloud storage. The following features were added on top of the upstream codebase:
+
+### Per-User Storage Quota
+- Every user account has a configurable maximum storage limit (default: **1 GB**).
+- Uploads are **hard-blocked** (HTTP 413) when the user's storage limit would be exceeded.
+- Admins can view real-time usage and extend quotas from the Admin Console.
+- `StorageQuota int64` field added to the User struct (0 = use system default of 1 GB).
+
+### Per-User Isolated Directories
+- Each user's files are stored in a dedicated directory (`/srv/{username}/`), invisible to other users.
+- Directories are created automatically on user signup via `SourceConfig.CreateUserDir = true`.
+
+### Access Levels: Admin and User
+- Two roles: **Admin** and **User**.
+- All accounts created via the signup page are automatically assigned the **User** role.
+- Admins can manage users, quotas, and view activity logs.
+
+### Activity Event Logging
+- Every login, upload, and delete action is recorded with a timestamp, file path, and size.
+- Events are stored in BoltDB and queryable by user or date range.
+- Event types: `login`, `upload`, `delete`, `download` (hook point).
+
+### Admin Console (`/admin`)
+- Admin-only page accessible from the sidebar (non-admins are redirected to 403).
+- **User Management Panel**: table of all users with storage usage, role badge, and quota progress bar (orange >80%, red >95%).
+- **Extend Quota Dialog**: modal to set a new quota (in GB) for any user.
+- **Activity Graph**: bar chart of event counts with selectable date ranges (24h / 7d / 30d / 90d).
+- **Recent Events Table**: last 50 events with color-coded type badges (upload=green, delete=red, login=purple).
+
+### New API Endpoints
+
+| Method | Path | Access | Purpose |
+|--------|------|--------|---------|
+| GET | `/api/admin/users` | Admin | List all users with storage stats |
+| PUT | `/api/admin/users/quota` | Admin | Update a user's storage quota |
+| GET | `/api/admin/activity` | Admin | Retrieve activity log with optional filters |
+| GET | `/api/admin/storage` | Any user | Get current user's quota and bytes used |
+
+---
+
+## Infrastructure Architecture
+
+StoreMe includes three architecture diagrams documenting the full system design. Diagrams are stored in [`app_architecture/`](app_architecture/) as both `.drawio` source and exported `.png` files.
+
+### 1. AWS Infrastructure
+`app_architecture/1_infrastructure.png`
+
+Shows the AWS infrastructure layer: VPC, EC2 instance, EBS volumes, NAT Gateway, Internet Gateway, and security groups — using AWS4 icon set with orthogonal routing.
+
+### 2. K3s Cluster Architecture
+`app_architecture/2_k3s_architecture.png`
+
+Shows the Kubernetes cluster internals: pods, services, ingress controller, persistent volumes, and namespace layout — color-coded by component type.
+
+### 3. End-to-End System Design
+`app_architecture/3_overall_design.png`
+
+Shows the full request path from user to storage: CDN → k3s → application → EBS, plus CI/CD via GitHub Actions and cost controls via AWS Lambda.
+
+---
 
 ## How its different
 
@@ -120,13 +182,13 @@ tags support                  | :construction: | ❌ | ✅ | ✅ | ❌ | ✅ |
 shareable web links?          | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 Event-based notifications     | :construction: | ❌ | ✅ | ❌ | ❌ | ✅ |
 Metrics                       | :construction: | ❌ | ✅ | ❌ | ❌ | ❌ |
-file space quotas             | :construction: | ❌ | ✅ | ❌ | ✅ | ✅ |
+file space quotas             | ✅ | ❌ | ✅ | ❌ | ✅ | ✅ |
 text-based files editor       | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 Office file support           | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ |
 Office file previews          | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ |
 Themes                        | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
 Branding support              | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
-activity log                  | :construction: | ❌ | ✅ | ✅ | ✅ | ✅ |
+activity log                  | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ |
 Comments support              | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ |
 trash support                 | :construction: | ❌ | ✅ | ✅ | ✅ | ✅ |
 Starred/pinned files          | ❌ | ❌ | ✅ | ❌ | ✅ | ✅ |
@@ -137,4 +199,7 @@ Can browse archive files      | :construction: | ❌ | ✅ | ❌ | ❌ | ✅ |
 Can convert documents         | :construction: | ❌ | ✅ | ❌ | ❌ | ✅ |
 Can convert videos            | :construction: | ❌ | ✅ | ❌ | ❌ | ❌ |
 Can convert photos            | :construction: | ❌ | ✅ | ❌ | ❌ | ❌ |
->>>>>>> c4843fa297e63d698f185490ac7dfbbd1172519
+
+---
+
+*StoreMe is built on [FileBrowser Quantum](https://github.com/gtsteffaniak/filebrowser) by gtsteffaniak, licensed under the [Apache 2.0 License](https://www.apache.org/licenses/LICENSE-2.0). Original copyright and license terms are preserved as required.*

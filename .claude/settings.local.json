@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(kubectl run:*)"
+      "Bash(kubectl run:*)",
+      "Bash(python3 -c ' *)"
     ]
   }
 }

@@ -95,6 +95,18 @@
         <!-- Spacer pushes Settings + Storage to bottom -->
         <div class="sidebar-spacer"></div>
 
+        <!-- Fixed bottom: Admin Console (admins only) -->
+        <a v-if="isLoggedIn && !isShare && isAdmin"
+           href="/admin"
+           class="action button sidebar-link-button"
+           :class="{ active: isAdminActive }"
+           @click.prevent="goToAdmin">
+          <div class="link-container">
+            <i class="material-symbols-outlined link-icon">admin_panel_settings</i>
+            <span>Admin Console</span>
+          </div>
+        </a>
+
         <!-- Fixed bottom: Settings -->
         <a v-if="isLoggedIn && !isShare"
            href="/settings"
@@ -290,6 +302,12 @@ export default {
     isTrashActive() {
       return this.$route.path === '/trash';
     },
+    isAdminActive() {
+      return this.$route.path.startsWith('/admin');
+    },
+    isAdmin() {
+      return state.user?.permissions?.admin === true;
+    },
     nonSourceLinks() {
       return this.sidebarLinksToDisplay.filter(link => !this.isSourceCategory(link.category));
     },
@@ -460,6 +478,10 @@ export default {
     },
     goToTrash() {
       this.$router.push('/trash');
+      mutations.closeTopPrompt();
+    },
+    goToAdmin() {
+      this.$router.push('/admin');
       mutations.closeTopPrompt();
     },
     getDefaultLinks() {

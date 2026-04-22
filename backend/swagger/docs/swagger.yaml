@@ -1,4 +1,23 @@
 definitions:
+  activity.Event:
+    properties:
+      id:
+        type: integer
+      path:
+        type: string
+      size:
+        type: integer
+      source:
+        type: string
+      timestamp:
+        type: integer
+      type:
+        type: string
+      userId:
+        type: integer
+      username:
+        type: string
+    type: object
   files.Items:
     properties:
       files:
@@ -9,6 +28,21 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  http.AdminUserInfo:
+    properties:
+      email:
+        type: string
+      id:
+        type: integer
+      isAdmin:
+        type: boolean
+      storageQuota:
+        type: integer
+      storageUsed:
+        type: integer
+      username:
+        type: string
     type: object
   http.AuthTokenFrontend:
     properties:
@@ -2041,6 +2075,9 @@ definitions:
       stickySidebar:
         description: keep sidebar open when navigating
         type: boolean
+      storageQuota:
+        description: max bytes, 0 = use default (1 GB)
+        type: integer
       themeColor:
         description: 'theme color to use: eg. #ff0000, or var(--red), var(--purple),
           etc'
@@ -2369,6 +2406,104 @@ paths:
       summary: Get all groups or groups for a user
       tags:
       - Access
+  /api/admin/activity:
+    get:
+      parameters:
+      - description: Max events to return (default 500)
+        in: query
+        name: limit
+        type: integer
+      - description: Unix timestamp lower bound
+        in: query
+        name: from
+        type: integer
+      - description: Unix timestamp upper bound
+        in: query
+        name: to
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/activity.Event'
+            type: array
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: 'Admin: activity log'
+      tags:
+      - Admin
+  /api/admin/storage:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              format: int64
+              type: integer
+            type: object
+      summary: Storage info for current user
+      tags:
+      - Admin
+  /api/admin/users:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/http.AdminUserInfo'
+            type: array
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: 'Admin: list users'
+      tags:
+      - Admin
+  /api/admin/users/{id}/quota:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: 'Admin: update user quota'
+      tags:
+      - Admin
   /api/auth/login:
     post:
       consumes:

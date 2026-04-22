@@ -1,0 +1,122 @@
+<?xml version="1.0" ?>
+<mxfile>
+  <diagram name="k3s Architecture">
+    <mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" pageWidth="1450" pageHeight="1020" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="browser" value="Browser&#10;(HTTPS)" style="shape=mxgraph.cisco.computers_and_peripherals.pc;fillColor=#dae8fc;strokeColor=#6c8ebf;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;" vertex="1" parent="1">
+          <mxGeometry x="30" y="390" width="60" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="dns" value="Elastic IP&#10;Let's Encrypt TLS" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;html=1;align=center;" vertex="1" parent="1">
+          <mxGeometry x="30" y="260" width="100" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="ecr_x" value="ECR" style="outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fillColor=#ED7100;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.ecr;" vertex="1" parent="1">
+          <mxGeometry x="30" y="120" width="60" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="host" value="EC2 t3.small  —  Host OS (Ubuntu)" style="swimlane;startSize=30;fillColor=#f8f8f8;strokeColor=#aaaaaa;rounded=1;arcSize=1;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="200" y="40" width="1160" height="820" as="geometry"/>
+        </mxCell>
+        <mxCell id="k3sp" value="k3s-server" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="host">
+          <mxGeometry x="20" y="50" width="110" height="45" as="geometry"/>
+        </mxCell>
+        <mxCell id="ctrd" value="containerd (CRI)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="host">
+          <mxGeometry x="155" y="50" width="120" height="45" as="geometry"/>
+        </mxCell>
+        <mxCell id="cron" value="ECR cred cron&#10;(every 6h)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="host">
+          <mxGeometry x="300" y="50" width="120" height="45" as="geometry"/>
+        </mxCell>
+        <mxCell id="regy" value="registries.yaml&#10;(ECR mirror)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="host">
+          <mxGeometry x="445" y="50" width="130" height="45" as="geometry"/>
+        </mxCell>
+        <mxCell id="ns_sys" value="kube-system" style="swimlane;startSize=25;fillColor=#e8f4fd;strokeColor=#5B9BD5;rounded=1;arcSize=3;fontSize=11;fontStyle=3;" vertex="1" parent="host">
+          <mxGeometry x="20" y="120" width="560" height="290" as="geometry"/>
+        </mxCell>
+        <mxCell id="traefik" value="Traefik&#10;LoadBalancer&#10;:80/:443" style="outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fillColor=#326CE5;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.elastic_load_balancing;" vertex="1" parent="ns_sys">
+          <mxGeometry x="20" y="45" width="110" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="helm" value="HelmChartConfig&#10;(ACME / TLS)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0AB00;fontColor=#333333;strokeColor=#F0AB00;align=center;verticalAlign=middle;fontSize=10;" vertex="1" parent="ns_sys">
+          <mxGeometry x="160" y="45" width="110" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="acme" value="PVC&#10;(ACME certs)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#38812F;fontColor=#ffffff;strokeColor=#38812F;align=center;verticalAlign=middle;fontSize=10;" vertex="1" parent="ns_sys">
+          <mxGeometry x="300" y="45" width="100" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="coredns" value="CoreDNS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#326CE5;fontColor=#ffffff;strokeColor=#326CE5;align=center;verticalAlign=middle;fontSize=10;" vertex="1" parent="ns_sys">
+          <mxGeometry x="20" y="170" width="110" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="lpp" value="local-path&#10;provisioner" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#326CE5;fontColor=#ffffff;strokeColor=#326CE5;align=center;verticalAlign=middle;fontSize=10;" vertex="1" parent="ns_sys">
+          <mxGeometry x="160" y="170" width="120" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="ns_fb" value="filebrowser" style="swimlane;startSize=25;fillColor=#f0fff0;strokeColor=#82b366;rounded=1;arcSize=3;fontSize=11;fontStyle=3;" vertex="1" parent="host">
+          <mxGeometry x="20" y="435" width="1120" height="360" as="geometry"/>
+        </mxCell>
+        <mxCell id="ing" value="Ingress&#10;(HTTPS)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#00857A;fontColor=#ffffff;strokeColor=#00857A;align=center;verticalAlign=middle;fontSize=10;" vertex="1" parent="ns_fb">
+          <mxGeometry x="20" y="45" width="100" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="svc" value="Service&#10;ClusterIP" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#5B9BD5;fontColor=#ffffff;strokeColor=#5B9BD5;align=center;verticalAlign=middle;fontSize=10;" vertex="1" parent="ns_fb">
+          <mxGeometry x="145" y="45" width="100" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="sts" value="StatefulSet" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#7B5EA7;fontColor=#ffffff;strokeColor=#7B5EA7;align=center;verticalAlign=middle;fontSize=10;" vertex="1" parent="ns_fb">
+          <mxGeometry x="270" y="45" width="100" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="pod" value="Pod&#10;filebrowser" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#326CE5;fontColor=#ffffff;strokeColor=#326CE5;align=center;verticalAlign=middle;fontSize=10;" vertex="1" parent="ns_fb">
+          <mxGeometry x="395" y="45" width="100" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="cfg" value="ConfigMap&#10;config.yaml" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0AB00;fontColor=#333333;strokeColor=#F0AB00;align=center;verticalAlign=middle;fontSize=10;" vertex="1" parent="ns_fb">
+          <mxGeometry x="520" y="45" width="100" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="pvcd" value="PVC /data&#10;(20 GB)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#38812F;fontColor=#ffffff;strokeColor=#38812F;align=center;verticalAlign=middle;fontSize=10;" vertex="1" parent="ns_fb">
+          <mxGeometry x="680" y="45" width="100" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="pvcs" value="PVC /srv&#10;(20 GB)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#38812F;fontColor=#ffffff;strokeColor=#38812F;align=center;verticalAlign=middle;fontSize=10;" vertex="1" parent="ns_fb">
+          <mxGeometry x="810" y="45" width="100" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="cspec" value="image: ECR/filebrowser:latest  |  port: 8080  |  env: FILEBROWSER_*" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;html=1;align=left;verticalAlign=middle;spacingLeft=6;fontSize=10;" vertex="1" parent="ns_fb">
+          <mxGeometry x="395" y="160" width="430" height="38" as="geometry"/>
+        </mxCell>
+        <mxCell id="ebsd2" value="EBS /data&#10;(BoltDB + config)" style="outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fillColor=#7AA116;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.ebs;" vertex="1" parent="1">
+          <mxGeometry x="560" y="900" width="90" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="ebss2" value="EBS /srv&#10;(user files)" style="outlineConnect=0;fontColor=#232F3E;gradientColor=none;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fillColor=#7AA116;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.ebs;" vertex="1" parent="1">
+          <mxGeometry x="710" y="900" width="90" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="ex1" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" source="browser" target="dns" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="ex2" value="route" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" source="dns" target="traefik" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="ex3" value="pull image" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" source="ecr_x" target="ctrd" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="ex4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" source="traefik" target="ing" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="ex5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" source="ing" target="svc" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="ex6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" source="svc" target="sts" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="ex7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" source="sts" target="pod" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="ex8" value="reads" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" source="pod" target="cfg" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="ex9" value="mounts" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="pod" target="pvcd" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="ex10" value="mounts" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="pod" target="pvcs" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="ex11" value="binds" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="pvcd" target="ebsd2" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="ex12" value="binds" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="pvcs" target="ebss2" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -231,6 +231,14 @@ func StartHttp(ctx context.Context, storage database.Store, shutdownComplete cha
 	api.HandleFunc("DELETE /versions", withUser(versionsDeleteHandler))
 
 	// ========================================
+	// Admin Routes - /api/admin/
+	// ========================================
+	api.HandleFunc("GET /admin/users", withAdmin(adminUsersHandler))
+	api.HandleFunc("PUT /admin/users/quota", withAdmin(adminUpdateQuotaHandler))
+	api.HandleFunc("GET /admin/activity", withAdmin(adminActivityHandler))
+	api.HandleFunc("GET /admin/storage", withUser(storageInfoHandler))
+
+	// ========================================
 	// Dashboard Routes - /api/dashboard/
 	// ========================================
 	api.HandleFunc("GET /dashboard", withUser(dashboardHandler))

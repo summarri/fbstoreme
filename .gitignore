@@ -63,3 +63,11 @@ backend/preview/thumbnails/
 **/.trash/
 backend/srv/
 Screenshots/*
+*.png
+
+
+#remove any claude related files
+claude/
+claude/*
+.claude/
+.claude/*

@@ -124,7 +124,7 @@ auth:
   adminPassword: "admin"                  # secret: the password of the admin user. If not set, the default is "admin".
   totpSecret: ""                          # secret: secret used to encrypt TOTP secrets
 frontend:
-  name: "FileBrowser Quantum"             # display name
+  name: "StoreMe"                         # display name
   disableDefaultLinks: false              # disable default links in the sidebar
   disableUsedPercentage: false            # disable used percentage for the sources in the sidebar
   externalLinks:
@@ -148,7 +148,7 @@ frontend:
         description: "The default theme"  # The description of the theme to display in the UI.
         css: ""                           # The css file path and filename to use for the theme.
   favicon: ""                             # path to a favicon to use for the frontend
-  description: "FileBrowser Quantum is a file manager for the web which can be used to manage files on your server" # description that shows up in html head meta description
+  description: "StoreMe is a secure personal file storage platform" # description that shows up in html head meta description
   loginIcon: ""                           # path to an image file for the login page icon
   loginButtonText: ""                     # text to display on the login button
   oidcLoginButtonText: ""                 # text to display on the OIDC login button

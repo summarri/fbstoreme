@@ -19,6 +19,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/common/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/common/settings"
 	"github.com/gtsteffaniak/filebrowser/backend/common/utils"
+	"github.com/gtsteffaniak/filebrowser/backend/database/activity"
 	"github.com/gtsteffaniak/filebrowser/backend/indexing"
 	"github.com/gtsteffaniak/filebrowser/backend/indexing/iteminfo"
 	"github.com/gtsteffaniak/filebrowser/backend/preview"
@@ -154,6 +155,7 @@ func resourceDeleteHandler(w http.ResponseWriter, r *http.Request, d *requestCon
 	if err != nil {
 		return errToStatus(err), err
 	}
+	activity.Log(d.user.ID, d.user.Username, activity.EventDelete, path, source, fileInfo.Size)
 	return http.StatusOK, nil
 
 }
@@ -402,6 +404,22 @@ func resourcePostHandler(w http.ResponseWriter, r *http.Request, d *requestConte
 	if d.share != nil {
 		filePermUser = d.shareUser
 	}
+
+	// Quota check for authenticated (non-share) uploads
+	if d.share == nil && r.URL.Query().Get("isDir") != "true" {
+		const defaultQuota int64 = 1 << 30 // 1 GB
+		quota := d.user.StorageQuota
+		if quota <= 0 {
+			quota = defaultQuota
+		}
+		used := files.GetUserDiskUsage(d.user)
+		uploadSize := r.ContentLength
+		if uploadSize > 0 && used+uploadSize > quota {
+			return http.StatusRequestEntityTooLarge, fmt.Errorf(
+				"storage quota exceeded: %d of %d bytes used", used, quota)
+		}
+	}
+
 	isDir := r.URL.Query().Get("isDir") == "true"
 	fileOpts := utils.FileOptions{
 		Path:           path,
@@ -565,6 +583,9 @@ func resourcePostHandler(w http.ResponseWriter, r *http.Request, d *requestConte
 	if err != nil {
 		logger.Debugf("error writing file: %v", err)
 		return errToStatus(err), err
+	}
+	if d.share == nil {
+		activity.Log(d.user.ID, d.user.Username, activity.EventUpload, path, source, r.ContentLength)
 	}
 	return http.StatusOK, nil
 }

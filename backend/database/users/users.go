@@ -84,6 +84,7 @@ type User struct {
 	OtpEnabled      bool                 `json:"otpEnabled"` // true if TOTP is enabled, false otherwise
 	Version         int                  `json:"version"`
 	ShowFirstLogin  bool                 `json:"showFirstLogin"`
+	StorageQuota    int64                `json:"storageQuota"` // max bytes, 0 = use default (1 GB)
 	// legacy for migration purposes... og filebrowser has perm attribute
 	Perm Permissions `json:"perm,omitzero"` // deprecated: use Permissions instead
 }
