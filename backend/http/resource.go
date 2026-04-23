@@ -405,8 +405,9 @@ func resourcePostHandler(w http.ResponseWriter, r *http.Request, d *requestConte
 		filePermUser = d.shareUser
 	}
 
-	// Quota check for authenticated (non-share) uploads
-	if d.share == nil && r.URL.Query().Get("isDir") != "true" {
+	// Quota check for authenticated (non-share) uploads.
+	// Chunked uploads are handled separately inside the chunked block below (using X-File-Total-Size).
+	if d.share == nil && r.URL.Query().Get("isDir") != "true" && r.Header.Get("X-File-Chunk-Offset") == "" {
 		const defaultQuota int64 = 1 << 30 // 1 GB
 		quota := d.user.StorageQuota
 		if quota <= 0 {
@@ -495,6 +496,20 @@ func resourcePostHandler(w http.ResponseWriter, r *http.Request, d *requestConte
 			logger.Debugf("invalid total size: %v", err)
 			return http.StatusBadRequest, fmt.Errorf("invalid total size: %v", err)
 		}
+		// On the first chunk, check quota using the declared total file size.
+		if offset == 0 && d.share == nil {
+			const defaultQuota int64 = 1 << 30
+			quota := d.user.StorageQuota
+			if quota <= 0 {
+				quota = defaultQuota
+			}
+			used := files.GetUserDiskUsage(d.user)
+			if totalSize > 0 && used+totalSize > quota {
+				return http.StatusRequestEntityTooLarge, fmt.Errorf(
+					"storage quota exceeded: %d of %d bytes used", used, quota)
+			}
+		}
+
 		// On the first chunk, check for conflicts or handle override
 		if offset == 0 {
 			// Check for file/folder conflicts for chunked uploads
