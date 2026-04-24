@@ -83,7 +83,13 @@ func GetUserDiskUsage(u *users.User) int64 {
 		if !ok {
 			continue
 		}
-		scopedPath := filepath.Join(source.Path, filepath.FromSlash(scope.Scope))
+		effectiveScope := scope.Scope
+		// Guard: if per-user dirs are enabled but the user still has the default root scope
+		// (not yet migrated), measure their expected subdirectory instead of the whole root.
+		if source.Config.CreateUserDir && effectiveScope == source.Config.DefaultUserScope {
+			effectiveScope = utils.JoinPathAsUnix(effectiveScope, users.CleanUsername(u.Username))
+		}
+		scopedPath := filepath.Join(source.Path, filepath.FromSlash(effectiveScope))
 		_ = filepath.WalkDir(scopedPath, func(_ string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return nil

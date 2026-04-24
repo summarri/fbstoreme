@@ -44,7 +44,7 @@ func initPostgres() (database.Store, bool, error) {
 		settings.Env.IsFirstLoad = true
 		quickSetup(store)
 	}
-
+	migrateUserDirs(store)
 	return store, hasUsers, nil
 }
 
@@ -82,7 +82,7 @@ func initBolt(path string) (database.Store, bool, error) {
 		}
 		quickSetup(store)
 	}
-
+	migrateUserDirs(store)
 	return store, exists, err
 }
 
@@ -104,6 +104,60 @@ func dbExists(path string) (bool, error) {
 	}
 
 	return false, err
+}
+
+// migrateUserDirs ensures every user has a per-user subdirectory when
+// createUserDir is enabled. It runs at startup and is idempotent.
+func migrateUserDirs(store database.Store) {
+	needsMigration := false
+	for _, source := range settings.Config.Server.Sources {
+		if source.Config.CreateUserDir {
+			needsMigration = true
+			break
+		}
+	}
+	if !needsMigration {
+		return
+	}
+
+	allUsers, err := store.GetUsers().Gets()
+	if err != nil {
+		logger.Errorf("migrateUserDirs: failed to list users: %v", err)
+		return
+	}
+
+	for _, u := range allUsers {
+		updated := false
+		for i, scope := range u.Scopes {
+			source, ok := settings.Config.Server.SourceMap[scope.Name]
+			if !ok || !source.Config.CreateUserDir {
+				continue
+			}
+			cleanedName := users.CleanUsername(u.Username)
+			// Already migrated — scope already ends with the username
+			if filepath.Base(scope.Scope) == cleanedName {
+				continue
+			}
+			// Only migrate users that are still at the default root scope
+			if scope.Scope != source.Config.DefaultUserScope {
+				continue
+			}
+			newScope := utils.JoinPathAsUnix(scope.Scope, cleanedName)
+			fullPath := filepath.Join(source.Path, filepath.FromSlash(newScope))
+			if err := os.MkdirAll(fullPath, fileutils.PermDir); err != nil {
+				logger.Errorf("migrateUserDirs: mkdir %s for user %s: %v", fullPath, u.Username, err)
+				continue
+			}
+			u.Scopes[i].Scope = newScope
+			updated = true
+			logger.Infof("migrateUserDirs: user %q migrated to scope %s", u.Username, newScope)
+		}
+		if updated {
+			if err := store.GetUsers().Update(u, true, "Scopes"); err != nil {
+				logger.Errorf("migrateUserDirs: update scopes for user %s: %v", u.Username, err)
+			}
+		}
+	}
 }
 
 func quickSetup(store database.Store) {

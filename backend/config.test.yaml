@@ -1,0 +1,26 @@
+server:
+  port: 8088
+  baseURL: "/"
+  logging:
+    - levels: "info|warning|error"
+  databaseType: "bolt"
+  database: "C:/tmp/storemetest/data/database.db"
+  sources:
+    - path: "C:/tmp/storemetest/srv"
+      config:
+        createUserDir: true
+auth:
+  adminUsername: "admin"
+  adminPassword: "admin123"
+  methods:
+    password:
+      enabled: true
+      signup: true
+      minLength: 4
+userDefaults:
+  darkMode: true
+  permissions:
+    modify: true
+    create: true
+    delete: true
+    download: true
