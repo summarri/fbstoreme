@@ -17,6 +17,8 @@ spec:
       labels:
         app: filebrowser
     spec:
+      imagePullSecrets:
+        - name: ecr-pull-secret
       securityContext:
         runAsUser: 0   # root required to read EBS-mounted hostPath dirs
         fsGroup: 0

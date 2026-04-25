@@ -81,7 +81,8 @@ jobs:
             --parameters "commands=[
               \"export KUBECONFIG=/etc/rancher/k3s/k3s.yaml\",
               \"ECR_REGISTRY=\$(echo '$IMAGE' | cut -d/ -f1)\",
-              \"aws ecr get-login-password --region ${{ env.AWS_REGION }} | docker login --username AWS --password-stdin \$ECR_REGISTRY\",
+              \"ECR_PASSWORD=\$(aws ecr get-login-password --region ${{ env.AWS_REGION }})\",
+              \"kubectl create secret docker-registry ecr-pull-secret --docker-server=\$ECR_REGISTRY --docker-username=AWS --docker-password=\$ECR_PASSWORD -n filebrowser --dry-run=client -o yaml | kubectl apply -f -\",
               \"echo '$CONFIGMAP_B64' | base64 -d > /opt/k8s/configsecret.template.yaml\",
               \"kubectl apply -f /opt/k8s/namespace.yaml\",
               \"kubectl apply -f /opt/k8s/pv.yaml\",

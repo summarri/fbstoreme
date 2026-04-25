@@ -33,8 +33,19 @@ type trashInfoData struct {
 	DeletedAt    time.Time `json:"deletedAt"`
 }
 
-// SoftDeleteFile moves a file/dir to .trash/ within the source root instead of permanently deleting it.
-func SoftDeleteFile(source, absPath string, isDir bool) error {
+// userTrashRoot returns the per-user trash directory path.
+// Trash lives inside the user's own scope directory: <sourceRoot>/<userScope>/.trash/
+func userTrashRoot(sourcePath, userScope string) string {
+	scope := strings.TrimRight(userScope, "/")
+	if scope == "" {
+		scope = "/"
+	}
+	return filepath.Join(sourcePath, filepath.FromSlash(scope), trashDirName)
+}
+
+// SoftDeleteFile moves a file/dir to the user's .trash/ directory.
+// userScope is the user's scoped path within the source (e.g. "/alice").
+func SoftDeleteFile(source, absPath, userScope string, isDir bool) error {
 	idx := indexing.GetIndex(source)
 	if idx == nil {
 		return fmt.Errorf("could not get index: %v", source)
@@ -45,19 +56,21 @@ func SoftDeleteFile(source, absPath string, isDir bool) error {
 		return fmt.Errorf("cannot delete source root directory")
 	}
 
+	trashRoot := userTrashRoot(idx.Path, userScope)
+
 	// Ensure path isn't already inside .trash
-	trashRoot := filepath.Join(idx.Path, trashDirName)
 	if strings.HasPrefix(filepath.Clean(absPath), filepath.Clean(trashRoot)) {
 		return fmt.Errorf("path is already in trash")
 	}
 
-	// Compute relative path from source root
-	relPath, err := filepath.Rel(idx.Path, absPath)
+	// Compute relative path from the user's scope root (not source root)
+	userScopeAbs := filepath.Join(idx.Path, filepath.FromSlash(strings.TrimRight(userScope, "/")))
+	relPath, err := filepath.Rel(userScopeAbs, absPath)
 	if err != nil {
 		return fmt.Errorf("could not compute relative path: %v", err)
 	}
 
-	// Destination in .trash/
+	// Destination in user's .trash/
 	trashItemPath := filepath.Join(trashRoot, relPath)
 	trashInfoPath := trashItemPath + ".trashinfo"
 
@@ -172,7 +185,8 @@ func trashListHandler(w http.ResponseWriter, r *http.Request, d *requestContext)
 		return http.StatusBadRequest, fmt.Errorf("invalid source: %s", source)
 	}
 
-	trashRoot := filepath.Join(idx.Path, trashDirName)
+	userScope, _ := d.user.GetScopeForSourceName(source)
+	trashRoot := userTrashRoot(idx.Path, userScope)
 	items, err := listTrashItems(trashRoot, source)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -212,11 +226,12 @@ func trashRestoreHandler(w http.ResponseWriter, r *http.Request, d *requestConte
 		return http.StatusBadRequest, fmt.Errorf("invalid source: %s", req.Source)
 	}
 
-	trashRoot := filepath.Join(idx.Path, trashDirName)
+	userScope, _ := d.user.GetScopeForSourceName(req.Source)
+	trashRoot := userTrashRoot(idx.Path, userScope)
 	trashItemPath := filepath.Join(trashRoot, req.Name)
 	trashInfoPath := trashItemPath + ".trashinfo"
 
-	// Security: ensure the trashItemPath is actually inside trashRoot
+	// Security: ensure the trashItemPath is actually inside this user's trashRoot
 	if !strings.HasPrefix(filepath.Clean(trashItemPath), filepath.Clean(trashRoot)) {
 		return http.StatusForbidden, fmt.Errorf("invalid trash item path")
 	}
@@ -225,7 +240,7 @@ func trashRestoreHandler(w http.ResponseWriter, r *http.Request, d *requestConte
 		return http.StatusNotFound, fmt.Errorf("item not found in trash: %s", req.Name)
 	}
 
-	// Read original path from sidecar
+	// Read original path from sidecar (relative to user scope root)
 	originalPath := "/" + req.Name
 	if metaBytes, err := os.ReadFile(trashInfoPath); err == nil {
 		var meta trashInfoData
@@ -234,9 +249,10 @@ func trashRestoreHandler(w http.ResponseWriter, r *http.Request, d *requestConte
 		}
 	}
 
-	// Strip leading slash
+	// Restore destination is relative to the user's scope root
+	userScopeAbs := filepath.Join(idx.Path, filepath.FromSlash(strings.TrimRight(userScope, "/")))
 	relPath := strings.TrimPrefix(originalPath, "/")
-	restoreDst := filepath.Join(idx.Path, filepath.FromSlash(relPath))
+	restoreDst := filepath.Join(userScopeAbs, filepath.FromSlash(relPath))
 
 	// Ensure restore destination parent exists
 	if err := os.MkdirAll(filepath.Dir(restoreDst), 0755); err != nil {
@@ -294,11 +310,12 @@ func trashDeleteHandler(w http.ResponseWriter, r *http.Request, d *requestContex
 		return http.StatusBadRequest, fmt.Errorf("invalid source: %s", source)
 	}
 
-	trashRoot := filepath.Join(idx.Path, trashDirName)
+	userScope, _ := d.user.GetScopeForSourceName(source)
+	trashRoot := userTrashRoot(idx.Path, userScope)
 	trashItemPath := filepath.Join(trashRoot, name)
 	trashInfoPath := trashItemPath + ".trashinfo"
 
-	// Security check
+	// Security: item must be inside this user's trash
 	if !strings.HasPrefix(filepath.Clean(trashItemPath), filepath.Clean(trashRoot)) {
 		return http.StatusForbidden, fmt.Errorf("invalid trash item path")
 	}
@@ -330,7 +347,8 @@ func trashEmptyHandler(w http.ResponseWriter, r *http.Request, d *requestContext
 		return http.StatusBadRequest, fmt.Errorf("invalid source: %s", source)
 	}
 
-	trashRoot := filepath.Join(idx.Path, trashDirName)
+	userScope, _ := d.user.GetScopeForSourceName(source)
+	trashRoot := userTrashRoot(idx.Path, userScope)
 
 	// Remove all contents but keep the .trash dir itself
 	entries, err := os.ReadDir(trashRoot)

@@ -101,22 +101,27 @@ configs:
       password: "$(aws ecr get-login-password --region ${aws_region})"
 EOF
 
-# Refresh ECR token daily via cron (tokens expire after 12h)
-cat > /etc/cron.d/ecr-token <<'EOF'
-0 */6 * * * root aws ecr get-login-password --region ${aws_region} | \
-  python3 -c "import sys,json; pw=sys.stdin.read().strip(); \
-  cfg=json.load(open('/etc/rancher/k3s/registries.yaml')); \
-  print(cfg)" 2>/dev/null; \
-  ECR_PW=$(aws ecr get-login-password --region ${aws_region}); \
-  cat > /etc/rancher/k3s/registries.yaml <<YAML
+# Refresh ECR token every 6h via cron (tokens expire after 12h)
+# Write a refresh script that cron invokes — simpler than inline heredocs
+cat > /usr/local/bin/refresh-ecr-token.sh <<SCRIPT
+#!/bin/bash
+set -euo pipefail
+REGION="${aws_region}"
+REGISTRY="${ecr_registry}"
+ECR_PW=\$(aws ecr get-login-password --region "\$REGION")
+cat > /etc/rancher/k3s/registries.yaml <<YAML
 configs:
-  "${ecr_registry}":
+  "\$REGISTRY":
     auth:
       username: AWS
-      password: "$ECR_PW"
+      password: "\$ECR_PW"
 YAML
 systemctl restart k3s
-EOF
+SCRIPT
+chmod +x /usr/local/bin/refresh-ecr-token.sh
+
+echo "0 */6 * * * root /usr/local/bin/refresh-ecr-token.sh >> /var/log/ecr-token-refresh.log 2>&1" \
+  > /etc/cron.d/ecr-token
 
 # ─── Apply k8s manifests ─────────────────────────────────────────────────────
 # The manifests are baked into the Terraform templatefile substitution below

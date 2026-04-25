@@ -150,8 +150,9 @@ func resourceDeleteHandler(w http.ResponseWriter, r *http.Request, d *requestCon
 	// delete thumbnails
 	preview.DelThumbs(r.Context(), *fileInfo)
 
-	// Soft-delete: move to .trash/ instead of permanently deleting
-	err = SoftDeleteFile(source, fileInfo.RealPath, fileInfo.Type == "directory")
+	// Soft-delete: move to this user's .trash/
+	userScopeDelete, _ := d.user.GetScopeForSourceName(source)
+	err = SoftDeleteFile(source, fileInfo.RealPath, userScopeDelete, fileInfo.Type == "directory")
 	if err != nil {
 		return errToStatus(err), err
 	}
@@ -286,8 +287,9 @@ func resourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *reques
 				return http.StatusNotFound, fmt.Errorf("resource not available")
 			}
 
-			// Soft-delete: move to trash instead of permanently deleting
-			err = SoftDeleteFile(sourceName, fileInfo.RealPath, fileInfo.Type == "directory")
+			// Soft-delete: move to this user's trash
+			bulkUserScope, _ := d.user.GetScopeForSourceName(sourceName)
+			err = SoftDeleteFile(sourceName, fileInfo.RealPath, bulkUserScope, fileInfo.Type == "directory")
 			if err != nil {
 				logger.Errorf("resource bulk delete handler: error moving to trash: %v", err)
 				response.Failed = append(response.Failed, BulkDeleteItem{
@@ -346,7 +348,8 @@ func resourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *reques
 				})
 				continue
 			}
-			err = SoftDeleteFile(item.Source, fileInfo.RealPath, fileInfo.Type == "directory")
+			itemUserScope, _ := d.user.GetScopeForSourceName(item.Source)
+			err = SoftDeleteFile(item.Source, fileInfo.RealPath, itemUserScope, fileInfo.Type == "directory")
 			if err != nil {
 				response.Failed = append(response.Failed, BulkDeleteItem{
 					Source:  item.Source,
@@ -408,7 +411,7 @@ func resourcePostHandler(w http.ResponseWriter, r *http.Request, d *requestConte
 	// Quota check for authenticated (non-share) uploads.
 	// Chunked uploads are handled separately inside the chunked block below (using X-File-Total-Size).
 	if d.share == nil && r.URL.Query().Get("isDir") != "true" && r.Header.Get("X-File-Chunk-Offset") == "" {
-		const defaultQuota int64 = 1 << 30 // 1 GB
+		const defaultQuota = defaultStorageQuota
 		quota := d.user.StorageQuota
 		if quota <= 0 {
 			quota = defaultQuota
@@ -498,7 +501,7 @@ func resourcePostHandler(w http.ResponseWriter, r *http.Request, d *requestConte
 		}
 		// On the first chunk, check quota using the declared total file size.
 		if offset == 0 && d.share == nil {
-			const defaultQuota int64 = 1 << 30
+			const defaultQuota = defaultStorageQuota
 			quota := d.user.StorageQuota
 			if quota <= 0 {
 				quota = defaultQuota

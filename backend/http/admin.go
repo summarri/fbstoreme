@@ -10,6 +10,9 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/database/activity"
 )
 
+// defaultStorageQuota is the per-user storage limit when StorageQuota == 0 (1 GB).
+const defaultStorageQuota int64 = 1 << 30
+
 // AdminUserInfo is the response shape for admin user list.
 type AdminUserInfo struct {
 	ID           uint   `json:"id"`
@@ -36,7 +39,7 @@ func adminUsersHandler(w http.ResponseWriter, r *http.Request, d *requestContext
 		return http.StatusInternalServerError, err
 	}
 
-	const defaultQuota int64 = 1 << 30
+	const defaultQuota = defaultStorageQuota
 	result := make([]AdminUserInfo, 0, len(allUsers))
 	for _, u := range allUsers {
 		quota := u.StorageQuota
@@ -106,7 +109,7 @@ func adminUpdateQuotaHandler(w http.ResponseWriter, r *http.Request, d *requestC
 // @Success 200 {object} map[string]int64
 // @Router /api/admin/storage [get]
 func storageInfoHandler(w http.ResponseWriter, r *http.Request, d *requestContext) (int, error) {
-	const defaultQuota int64 = 1 << 30
+	const defaultQuota = defaultStorageQuota
 	quota := d.user.StorageQuota
 	if quota <= 0 {
 		quota = defaultQuota
