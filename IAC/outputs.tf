@@ -55,6 +55,11 @@ output "lambda_auto_on_name" {
   value       = aws_lambda_function.auto_on.function_name
 }
 
+output "auto_on_function_url" {
+  description = "HTTPS endpoint for the Cloudflare Worker to wake the EC2 (set as AUTO_ON_LAMBDA_URL Worker secret)"
+  value       = aws_lambda_function_url.auto_on.function_url
+}
+
 output "lambda_auto_off_name" {
   description = "Lambda to manually/scheduled stop the EC2 instance"
   value       = aws_lambda_function.auto_off.function_name

@@ -7,9 +7,11 @@ metadata:
   name: filebrowser
   namespace: filebrowser
   annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: websecure
-    traefik.ingress.kubernetes.io/router.tls: "true"
-    traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
+    # Serve on both entrypoints: web (HTTP from Cloudflare Flexible proxy) and
+    # websecure (HTTPS for direct access when Cloudflare proxy is disabled).
+    # TLS cert resolver is intentionally omitted — Cloudflare terminates TLS
+    # for users in Flexible mode; Traefik only needs to serve HTTP to CF.
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
     # No upload size limit — required for large file uploads
     traefik.ingress.kubernetes.io/buffering: |
       maxRequestBodyBytes: 0

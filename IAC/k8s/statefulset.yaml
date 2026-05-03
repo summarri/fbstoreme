@@ -29,11 +29,20 @@ spec:
             - name: http
               containerPort: 80
               protocol: TCP
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "/opt/k8s/scripts/pre-shutdown.sh"]
           env:
             - name: FILEBROWSER_CONFIG
               value: /data/config.yaml
             - name: FILEBROWSER_DATABASE
               value: /data/database.db
+            - name: FB_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: filebrowser-secrets
+                  key: jwt_key
           volumeMounts:
             - name: data
               mountPath: /data
@@ -45,6 +54,9 @@ spec:
               readOnly: true
             - name: tmp
               mountPath: /tmp
+            - name: scripts
+              mountPath: /opt/k8s/scripts
+              readOnly: true
           resources:
             requests:
               cpu: 100m
@@ -78,3 +90,7 @@ spec:
             name: filebrowser-config
         - name: tmp
           emptyDir: {}
+        - name: scripts
+          hostPath:
+            path: /opt/k8s/scripts
+            type: DirectoryOrCreate

@@ -19,3 +19,10 @@ override.tf
 override.tf.json
 *_override.tf
 *_override.tf.json
+
+# Cloudflare Wrangler — cache contains account ID and auth tokens
+cloudflare/.wrangler/
+
+# npm dependencies — never commit
+cloudflare/node_modules/
+cloudflare/package-lock.json

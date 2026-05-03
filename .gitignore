@@ -70,4 +70,7 @@ Screenshots/*
 claude/
 claude/*
 .claude/
-.claude/*
+.claude/*   
+
+#remove notes
+Notes.md

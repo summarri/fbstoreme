@@ -1,0 +1,28 @@
+name = "storeme-proxy"
+main = "worker.ts"
+compatibility_date = "2024-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+# ─── Routes ──────────────────────────────────────────────────────────────────
+# Must be before any [[array-of-tables]] sections — TOML assigns all keys after
+# a [[section]] header to that section until the next header.
+routes = [
+  { pattern = "storeme.cloudfabric.dev/*", zone_name = "cloudfabric.dev" }
+]
+
+# ─── R2 bucket (snapshot + upload staging) ───────────────────────────────────
+[[r2_buckets]]
+binding     = "SNAPSHOT_BUCKET"
+bucket_name = "storeme-snapshot"
+
+# ─── KV namespace (write queue + wake cool-down flag) ────────────────────────
+[[kv_namespaces]]
+binding = "WRITE_QUEUE"
+id      = "81f96d94716f4a628b279fcae41b0bf3"
+
+# ─── Secrets (set via: wrangler secret put <NAME>) ───────────────────────────
+# Required secrets:
+#   FILEBROWSER_JWT_SECRET  — Secrets Manager fbstoreme/app → jwt_key
+#   LAMBDA_INVOKE_SECRET    — Secrets Manager fbstoreme/app → lambda_invoke_secret
+#   AUTO_ON_LAMBDA_URL      — terraform output auto_on_function_url
+#   EC2_ELASTIC_IP          — terraform output elastic_ip

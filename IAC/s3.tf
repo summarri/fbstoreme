@@ -60,6 +60,33 @@ resource "aws_s3_bucket_lifecycle_configuration" "userfiles" {
   }
 }
 
+# ─── Bootstrap Scripts ───────────────────────────────────────────────────────
+# Uploaded once by Terraform; downloaded by EC2 userdata on every boot.
+# Stored under bootstrap/ prefix so lifecycle rules (90-day IA transition) don't
+# affect them — lifecycle filter prefix "" covers all objects, so these are small
+# and infrequently accessed.
+
+resource "aws_s3_object" "ebs_mount_script" {
+  bucket = aws_s3_bucket.userfiles.id
+  key    = "bootstrap/scripts/ebs-mount.sh"
+  source = "${path.module}/scripts/ebs-mount.sh"
+  etag   = filemd5("${path.module}/scripts/ebs-mount.sh")
+}
+
+resource "aws_s3_object" "pre_shutdown_script" {
+  bucket = aws_s3_bucket.userfiles.id
+  key    = "bootstrap/scripts/pre-shutdown.sh"
+  source = "${path.module}/scripts/pre-shutdown.sh"
+  etag   = filemd5("${path.module}/scripts/pre-shutdown.sh")
+}
+
+resource "aws_s3_object" "post_boot_script" {
+  bucket = aws_s3_bucket.userfiles.id
+  key    = "bootstrap/scripts/post-boot.sh"
+  source = "${path.module}/scripts/post-boot.sh"
+  etag   = filemd5("${path.module}/scripts/post-boot.sh")
+}
+
 # ─── Terraform State Bucket ─────────────────────────────────────────────────
 # This bucket must be created MANUALLY before running terraform init.
 # See BOOTSTRAP.md for the one-time setup command.

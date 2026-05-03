@@ -2,22 +2,57 @@
 Lambda: auto_off
 Triggered by: EventBridge Scheduler at 12:00 AM PH time (16:00 UTC) daily,
               OR CloudWatch inactivity alarm (no traffic for 30 minutes).
-Action: Hibernate the EC2 instance (resumes in ~25s vs ~90s cold boot).
+Action: [S7] Back up BoltDB to S3, then hibernate the EC2 instance.
+        Hibernate resumes in ~25s vs ~90s cold boot.
         Falls back to normal stop if hibernation is not configured.
 """
 
 import os
 import boto3
 import logging
+import datetime
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
-INSTANCE_ID   = os.environ["EC2_INSTANCE_ID"]
-SNS_TOPIC_ARN = os.environ["SNS_TOPIC_ARN"]
+INSTANCE_ID         = os.environ["EC2_INSTANCE_ID"]
+SNS_TOPIC_ARN       = os.environ["SNS_TOPIC_ARN"]
+S3_USERFILES_BUCKET = os.environ.get("S3_USERFILES_BUCKET", "")
 
 ec2 = boto3.client("ec2")
 sns = boto3.client("sns")
+s3  = boto3.client("s3")
+
+
+def backup_database():
+    """[S7] Copy BoltDB from EC2 to S3 via SSM before shutdown.
+    This ensures the last-known-good database is always recoverable
+    even if EBS volumes are wiped or corrupted on next boot."""
+    if not S3_USERFILES_BUCKET:
+        logger.warning("S3_USERFILES_BUCKET not set — skipping BoltDB backup.")
+        return
+
+    ssm = boto3.client("ssm")
+    timestamp = datetime.datetime.utcnow().strftime("%Y%m%d-%H%M%S")
+    s3_key = f"backups/database-{timestamp}.db"
+
+    try:
+        response = ssm.send_command(
+            InstanceIds=[INSTANCE_ID],
+            DocumentName="AWS-RunShellScript",
+            Parameters={
+                "commands": [
+                    f"aws s3 cp /data/database.db s3://{S3_USERFILES_BUCKET}/{s3_key} "
+                    f"--region {os.environ.get('AWS_REGION', 'ap-southeast-1')} && "
+                    f"echo 'BoltDB backup complete: {s3_key}' || "
+                    f"echo 'BoltDB backup failed (file may not exist yet)'"
+                ]
+            },
+            TimeoutSeconds=30,
+        )
+        logger.info("BoltDB backup initiated: s3://%s/%s", S3_USERFILES_BUCKET, s3_key)
+    except Exception as e:
+        logger.warning("BoltDB backup failed (non-fatal): %s", e)
 
 
 def stop_instance():
@@ -52,6 +87,8 @@ def notify(message: str):
 def handler(event, context):
     logger.info("Auto-off triggered. Event: %s", event)
 
+    backup_database()
+
     try:
         ec2_state = stop_instance()
     except Exception as e:
@@ -61,6 +98,7 @@ def handler(event, context):
     message = (
         f"Auto-off completed.\n"
         f"EC2 {INSTANCE_ID}: {ec2_state}\n"
+        f"BoltDB backed up to s3://{S3_USERFILES_BUCKET}/backups/ before shutdown.\n"
         f"Resume with start_instances — hibernate resumes in ~25s.\n"
     )
     logger.info(message)

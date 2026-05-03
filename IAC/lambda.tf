@@ -33,8 +33,9 @@ resource "aws_lambda_function" "auto_off" {
 
   environment {
     variables = {
-      EC2_INSTANCE_ID = aws_instance.app.id
-      SNS_TOPIC_ARN   = aws_sns_topic.alerts.arn
+      EC2_INSTANCE_ID      = aws_instance.app.id
+      SNS_TOPIC_ARN        = aws_sns_topic.alerts.arn
+      S3_USERFILES_BUCKET  = aws_s3_bucket.userfiles.bucket
     }
   }
 
@@ -50,18 +51,19 @@ resource "aws_lambda_function" "auto_off" {
 
 resource "aws_lambda_function" "auto_on" {
   function_name    = "${var.project}-auto-on"
-  description      = "Start EC2 instance — manual trigger"
+  description      = "Start EC2 instance — manual trigger or Cloudflare Worker wake"
   role             = aws_iam_role.lambda.arn
   handler          = "auto_on.handler"
   runtime          = "python3.12"
   filename         = data.archive_file.auto_on.output_path
   source_code_hash = data.archive_file.auto_on.output_base64sha256
-  timeout          = 60
+  timeout          = 90  # waiter polls up to 50s for stopping→stopped; extra margin for start call
 
   environment {
     variables = {
-      EC2_INSTANCE_ID = aws_instance.app.id
-      SNS_TOPIC_ARN   = aws_sns_topic.alerts.arn
+      EC2_INSTANCE_ID      = aws_instance.app.id
+      SNS_TOPIC_ARN        = aws_sns_topic.alerts.arn
+      LAMBDA_INVOKE_SECRET = random_password.lambda_invoke_secret.result
     }
   }
 
@@ -104,6 +106,26 @@ resource "aws_lambda_permission" "eventbridge_invoke_auto_off" {
   function_name = aws_lambda_function.auto_off.function_name
   principal     = "scheduler.amazonaws.com"
   source_arn    = aws_scheduler_schedule.auto_off.arn
+}
+
+# ─── Lambda Function URL: auto_on ────────────────────────────────────────────
+# HTTPS endpoint the Cloudflare Worker calls to wake the EC2 on first request.
+# auth_type = NONE because the Worker cannot sign AWS SigV4; rate-limiting and
+# idempotency are handled inside the Worker (one call per cool-down window).
+resource "aws_lambda_function_url" "auto_on" {
+  function_name      = aws_lambda_function.auto_on.function_name
+  authorization_type = "NONE"
+}
+
+# Required for NONE auth: explicitly grants public invocation of the Function URL.
+# Without this policy, AWS returns 403 before the Lambda handler even runs,
+# regardless of authorization_type = "NONE" on the URL resource itself.
+resource "aws_lambda_permission" "auto_on_function_url_public" {
+  statement_id           = "FunctionURLAllowPublicAccess"
+  action                 = "lambda:InvokeFunctionUrl"
+  function_name          = aws_lambda_function.auto_on.function_name
+  principal              = "*"
+  function_url_auth_type = "NONE"
 }
 
 # Allow SNS inactivity topic to invoke auto_off (30-min no-traffic trigger)
