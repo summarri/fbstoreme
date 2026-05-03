@@ -160,9 +160,13 @@ resource "aws_iam_policy" "github_actions" {
         ]
       },
       {
-        Sid      = "EC2Describe"
-        Effect   = "Allow"
-        Action   = ["ec2:DescribeInstances"]
+        Sid    = "EC2DeployControl"
+        Effect = "Allow"
+        Action = [
+          "ec2:DescribeInstances",
+          "ec2:DescribeInstanceStatus",
+          "ec2:StartInstances",
+        ]
         Resource = ["*"]
       },
       {

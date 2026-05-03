@@ -66,6 +66,42 @@ jobs:
           echo "ECR_REPOSITORY_URL=${{ steps.ecr-login.outputs.registry }}/${{ env.ECR_REPOSITORY }}" >> "$GITHUB_ENV"
           echo "IMAGE_TAG=${{ github.sha }}" >> "$GITHUB_ENV"
 
+      # ── Ensure EC2 is running before deploying ───────────────────────────────
+      # The inactivity alarm may have stopped the EC2 during the Docker build step.
+      # SSM Run Command stays "Pending" indefinitely if the EC2 is stopped.
+      - name: Ensure EC2 is running
+        run: |
+          INSTANCE_ID="${{ vars.EC2_INSTANCE_ID }}"
+          STATE=$(aws ec2 describe-instances \
+            --instance-ids "$INSTANCE_ID" \
+            --region "${{ env.AWS_REGION }}" \
+            --query 'Reservations[0].Instances[0].State.Name' \
+            --output text)
+
+          echo "EC2 state: $STATE"
+
+          if [ "$STATE" = "stopped" ]; then
+            echo "EC2 is stopped — starting it now..."
+            aws ec2 start-instances --instance-ids "$INSTANCE_ID" --region "${{ env.AWS_REGION }}"
+          elif [ "$STATE" = "stopping" ]; then
+            echo "EC2 is stopping — waiting for it to reach stopped then starting..."
+            aws ec2 wait instance-stopped --instance-ids "$INSTANCE_ID" --region "${{ env.AWS_REGION }}"
+            aws ec2 start-instances --instance-ids "$INSTANCE_ID" --region "${{ env.AWS_REGION }}"
+          elif [ "$STATE" = "running" ]; then
+            echo "EC2 is already running — proceeding."
+          else
+            echo "EC2 is in state '$STATE' — waiting for it to stabilise..."
+          fi
+
+          echo "Waiting for EC2 to reach running state..."
+          aws ec2 wait instance-running \
+            --instance-ids "$INSTANCE_ID" \
+            --region "${{ env.AWS_REGION }}"
+          echo "EC2 is running."
+
+          # Give the SSM agent 20 seconds to fully reconnect after start/resume.
+          sleep 20
+
       # ── Deploy via SSM RunCommand ─────────────────────────────────────────────
       # No kubeconfig or SSH keys needed — SSM agent on the instance handles auth.
       # The script pulls the new image and performs a rolling update.
