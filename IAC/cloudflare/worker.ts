@@ -102,16 +102,19 @@ async function isEC2Up(ip: string, ctx: ExecutionContext): Promise<boolean> {
 
   let up = false;
   try {
+    // Use EC2_ELASTIC_IP as a grey-cloud hostname (origin.storeme.cloudfabric.dev)
+    // not a raw IP. Cloudflare Workers intercept requests to orange-cloud origins
+    // even when fetching by IP+Host header, returning 403. Grey-cloud DNS bypasses
+    // this by routing directly to EC2 without Cloudflare proxy interception.
     const resp = await fetch(`http://${ip}/health`, {
-      signal:   AbortSignal.timeout(2000),
-      headers:  { Host: "storeme.cloudfabric.dev" },
-      redirect: "manual",   // don't follow — a 301 from Traefik IS proof EC2 is up
+      signal:   AbortSignal.timeout(3000),
+      redirect: "manual",
     });
-    // 2xx = healthy and responding normally
-    // 3xx = Traefik alive and redirecting HTTP→HTTPS (also means EC2 is up)
     up = resp.ok || (resp.status >= 300 && resp.status < 400);
-  } catch {
+    console.log(`[health] probed http://${ip}/health → status=${resp.status} up=${up}`);
+  } catch (err) {
     up = false;
+    console.error(`[health] probe failed for http://${ip}/health → ${err}`);
   }
 
   const statusResp = new Response(up ? "up" : "down", {
@@ -125,10 +128,11 @@ async function isEC2Up(ip: string, ctx: ExecutionContext): Promise<boolean> {
 
 function proxyToEC2(request: Request, ip: string): Promise<Response> {
   const url = new URL(request.url);
+  // ip is origin.storeme.cloudfabric.dev (grey-cloud) — no Host override needed.
+  // The URL hostname becomes the HTTP Host header, routing directly to EC2.
   const originUrl = `http://${ip}${url.pathname}${url.search}`;
 
   const headers = new Headers(request.headers);
-  headers.set("Host", "storeme.cloudfabric.dev");
   headers.set("X-Forwarded-For", request.headers.get("CF-Connecting-IP") ?? "");
   headers.set("X-Forwarded-Proto", "https");
 

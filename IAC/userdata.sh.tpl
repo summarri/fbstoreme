@@ -8,7 +8,10 @@ echo "=== StoreMe k3s bootstrap starting ==="
 dnf update -y
 dnf install -y aws-cli jq ec2-hibinit-agent cronie
 systemctl enable --now crond
-systemctl enable hibinit-agent || true
+# Start hibinit-agent now (creates /swap + sets kernel resume params for hibernation)
+systemctl enable hibinit-agent
+systemctl start hibinit-agent || true
+sleep 3 && swapon --show
 
 # ─── EBS mount service [S4] ──────────────────────────────────────────────────
 # Script is stored in S3 (uploaded by Terraform). Downloads to root filesystem

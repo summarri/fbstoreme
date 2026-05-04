@@ -29,3 +29,13 @@ spec:
                 name: filebrowser
                 port:
                   number: 80
+    - host: origin.storeme.cloudfabric.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: filebrowser
+                port:
+                  number: 80

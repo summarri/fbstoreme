@@ -116,6 +116,7 @@ jobs:
           # which envsubst replaces at deploy time on the EC2.
           CONFIGMAP_B64=$(base64 -w0 IAC/k8s/configsecret.template.yaml)
           STATEFULSET_B64=$(base64 -w0 IAC/k8s/statefulset.yaml)
+          INGRESS_B64=$(base64 -w0 IAC/k8s/ingress.yaml)
 
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids "$INSTANCE_ID" \
@@ -127,6 +128,7 @@ jobs:
               \"kubectl create secret docker-registry ecr-pull-secret --docker-server=\$ECR_REGISTRY --docker-username=AWS --docker-password=\$ECR_PASSWORD -n filebrowser --dry-run=client -o yaml | kubectl apply -f -\",
               \"echo '$CONFIGMAP_B64' | base64 -d > /opt/k8s/configsecret.template.yaml\",
               \"echo '$STATEFULSET_B64' | base64 -d > /opt/k8s/statefulset.yaml\",
+              \"echo '$INGRESS_B64' | base64 -d > /opt/k8s/ingress.yaml\",
               \"kubectl apply -f /opt/k8s/namespace.yaml\",
               \"kubectl apply -f /opt/k8s/pv.yaml\",
               \"kubectl apply -f /opt/k8s/pvc.yaml\",

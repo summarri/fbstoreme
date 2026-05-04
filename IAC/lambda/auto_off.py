@@ -57,23 +57,35 @@ def backup_database():
 
 def stop_instance():
     response = ec2.describe_instances(InstanceIds=[INSTANCE_ID])
-    state = response["Reservations"][0]["Instances"][0]["State"]["Name"]
+    instance = response["Reservations"][0]["Instances"][0]
+    state = instance["State"]["Name"]
 
     if state != "running":
         logger.info("EC2 %s is already in state: %s — skipping.", INSTANCE_ID, state)
         return state
 
-    try:
-        ec2.stop_instances(InstanceIds=[INSTANCE_ID], Hibernate=True)
-        logger.info("EC2 %s hibernate initiated.", INSTANCE_ID)
-        return "hibernating"
-    except ec2.exceptions.ClientError as e:
-        code = e.response["Error"]["Code"]
-        if code in ("UnsupportedHibernationConfiguration", "UnsupportedOperation"):
-            logger.warning("Hibernation not available (%s) — falling back to normal stop.", code)
-            ec2.stop_instances(InstanceIds=[INSTANCE_ID])
-            return "stopping"
-        raise
+    # Cooldown: skip shutdown if EC2 started less than 10 minutes ago.
+    # Prevents auto_off from immediately stopping an EC2 that auto_on just woke
+    # when the CloudWatch inactivity alarm was already in ALARM state.
+    import datetime
+    launch_time = instance.get("LaunchTime")
+    if launch_time:
+        uptime_seconds = (datetime.datetime.now(datetime.timezone.utc) - launch_time).total_seconds()
+        if uptime_seconds < 600:
+            logger.info(
+                "EC2 %s launched only %.0fs ago — skipping shutdown (cooldown 600s).",
+                INSTANCE_ID, uptime_seconds,
+            )
+            return "cooldown"
+
+    # Use cold stop (not hibernation). Resume time is ~90s vs ~25s for hibernation
+    # but cold stop is reliable. Hibernation requires precise kernel configuration
+    # (hibinit-agent swap + /sys/power/resume offsets) that was not properly set up
+    # on this instance due to the bootstrap failure. Re-enable hibernation here once
+    # hibinit-agent is confirmed working via: systemctl status hibinit-agent && cat /proc/swaps
+    ec2.stop_instances(InstanceIds=[INSTANCE_ID])
+    logger.info("EC2 %s cold stop initiated.", INSTANCE_ID)
+    return "stopping"
 
 
 def notify(message: str):

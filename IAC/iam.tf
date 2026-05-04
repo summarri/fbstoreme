@@ -239,6 +239,24 @@ resource "aws_iam_policy" "lambda" {
         Resource = ["*"]
       },
       {
+        Sid    = "SSMBackup"
+        Effect = "Allow"
+        Action = [
+          "ssm:SendCommand",
+          "ssm:GetCommandInvocation",
+        ]
+        Resource = [
+          "arn:aws:ssm:${var.aws_region}::document/AWS-RunShellScript",
+          "arn:aws:ec2:${var.aws_region}:*:instance/*",
+        ]
+      },
+      {
+        Sid    = "S3Backup"
+        Effect = "Allow"
+        Action = ["s3:PutObject", "s3:GetObject"]
+        Resource = ["arn:aws:s3:::storeme-userfiles-*/*"]
+      },
+      {
         Sid      = "SNSPublish"
         Effect   = "Allow"
         Action   = ["sns:Publish"]
