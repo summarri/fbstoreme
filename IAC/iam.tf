@@ -147,17 +147,29 @@ resource "aws_iam_policy" "github_actions" {
         Resource = [aws_ecr_repository.app.arn]
       },
       {
-        Sid    = "SSMDeploy"
+        # ssm:SendCommand requires BOTH the target document AND the instance.
+        # These are the only two resources it evaluates against.
+        Sid    = "SSMSendCommand"
         Effect = "Allow"
-        Action = [
-          "ssm:SendCommand",
-          "ssm:GetCommandInvocation",
-          "ssm:ListCommandInvocations",
-        ]
+        Action = ["ssm:SendCommand"]
         Resource = [
           "arn:aws:ssm:${var.aws_region}::document/AWS-RunShellScript",
           aws_instance.app.arn,
         ]
+      },
+      {
+        # ssm:GetCommandInvocation and ssm:ListCommandInvocations operate on
+        # command invocation objects (identified by command ID), not by document
+        # or instance ARN. IAM evaluates these against "*" — restricting them to
+        # a document or instance ARN causes silent AccessDeniedException, which
+        # the pipeline catches as "Pending" status indefinitely.
+        Sid    = "SSMPollStatus"
+        Effect = "Allow"
+        Action = [
+          "ssm:GetCommandInvocation",
+          "ssm:ListCommandInvocations",
+        ]
+        Resource = ["*"]
       },
       {
         Sid    = "EC2DeployControl"

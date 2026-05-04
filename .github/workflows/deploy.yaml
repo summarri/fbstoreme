@@ -153,7 +153,7 @@ jobs:
               --command-id "$COMMAND_ID" \
               --instance-id "$INSTANCE_ID" \
               --region "${{ env.AWS_REGION }}" \
-              --query "Status" --output text 2>/dev/null || echo "Pending")
+              --query "Status" --output text 2>&1 || echo "QueryFailed")
 
             echo "[$i/72] Status: $STATUS"
             FINAL_STATUS="$STATUS"
@@ -181,7 +181,8 @@ jobs:
           # Previously the loop exited silently and the next step printed "Deployed"
           # even when the SSM command never completed.
           if [ "$FINAL_STATUS" != "Success" ]; then
-            echo "ERROR: SSM command did not complete within the poll window. Final status: $FINAL_STATUS"
+            echo "ERROR: Deploy did not succeed. Final status: $FINAL_STATUS"
+            echo "(If status is QueryFailed, check IAM ssm:GetCommandInvocation permissions)"
             echo "Check SSM Run Command history in AWS Console for command ID: $COMMAND_ID"
             exit 1
           fi
