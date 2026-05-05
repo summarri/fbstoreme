@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/gtsteffaniak/filebrowser/backend/adapters/fs/files"
 	"github.com/gtsteffaniak/filebrowser/backend/common/settings"
 	"github.com/gtsteffaniak/filebrowser/backend/indexing"
 	"github.com/gtsteffaniak/go-logger/logger"
@@ -101,6 +102,13 @@ func settingsConfigHandler(w http.ResponseWriter, r *http.Request, d *requestCon
 func getSourceInfoHandler(w http.ResponseWriter, r *http.Request, d *requestContext) (int, error) {
 	sources := d.user.GetSourceNames()
 	reducedIndexes := map[string]indexing.ReducedIndex{}
+
+	quota := d.user.StorageQuota
+	if quota <= 0 {
+		quota = defaultStorageQuota
+	}
+	used := files.GetUserDiskUsage(d.user)
+
 	for _, source := range sources {
 		reducedIndex, err := indexing.GetIndexInfo(source, false)
 		if err != nil {
@@ -111,6 +119,12 @@ func getSourceInfoHandler(w http.ResponseWriter, r *http.Request, d *requestCont
 		if !showScannerInfo {
 			reducedIndex.Scanners = nil
 		}
+		// Show the user's username as the source label and their quota as
+		// the storage total so the sidebar displays personal limits, not
+		// the raw partition size shared across all users.
+		reducedIndex.IdxName = d.user.Username
+		reducedIndex.DiskTotal = uint64(quota)
+		reducedIndex.DiskUsed = uint64(used)
 		reducedIndexes[source] = reducedIndex
 	}
 	return renderJSON(w, r, reducedIndexes)
