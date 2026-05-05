@@ -252,17 +252,17 @@ async function serveOfflineResponse(
 
   // ── Static assets: let browser use its own cache; 503 if not cached ───────
   if (method === "GET" && (path.startsWith("/static/") || path.endsWith(".js") || path.endsWith(".css"))) {
-    return new Response("App warming up — reload in ~3 min", {
+    return new Response("App warming up — reload in ~30s", {
       status: 503,
-      headers: { "Retry-After": "180", "Cache-Control": "no-store" },
+      headers: { "Retry-After": "30", "Cache-Control": "no-store" },
     });
   }
 
   // ── Health endpoint: tell the browser how long to wait ───────────────────
   if (path === "/health" || path === "/api/health") {
-    return new Response(JSON.stringify({ status: "starting", retryAfterSeconds: 180 }), {
+    return new Response(JSON.stringify({ status: "starting", retryAfterSeconds: 30 }), {
       status: 503,
-      headers: { "Content-Type": "application/json", "Retry-After": "180" },
+      headers: { "Content-Type": "application/json", "Retry-After": "30" },
     });
   }
 
@@ -318,7 +318,7 @@ function pollingScript(): string {
         setTimeout(function() { window.location.reload(true); }, 800);
       } else {
         var elapsed = Math.floor((Date.now() - started) / 1000);
-        var remaining = Math.max(180 - elapsed, 5);
+        var remaining = Math.max(30 - elapsed, 5);
         banner.textContent = '⏳ App is warming up… (~' + remaining + 's remaining)';
       }
     }).catch(function() {});

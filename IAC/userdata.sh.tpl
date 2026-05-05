@@ -6,8 +6,12 @@ echo "=== StoreMe k3s bootstrap starting ==="
 
 # ─── System packages ────────────────────────────────────────────────────────
 dnf update -y
-dnf install -y aws-cli jq cronie
+dnf install -y aws-cli jq cronie ec2-hibinit-agent
 systemctl enable --now crond
+systemctl enable hibinit-agent
+systemctl start hibinit-agent || true
+grep -q '^/swap' /etc/fstab || echo '/swap swap swap defaults 0 0' >> /etc/fstab
+swapon /swap 2>/dev/null || true
 
 # ─── EBS mount service [S4] ──────────────────────────────────────────────────
 # Script is stored in S3 (uploaded by Terraform). Downloads to root filesystem

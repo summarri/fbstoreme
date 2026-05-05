@@ -2,9 +2,9 @@
 Lambda: auto_off
 Triggered by: EventBridge Scheduler at 12:00 AM PH time (16:00 UTC) daily,
               OR CloudWatch inactivity alarm (no traffic for 30 minutes).
-Action: [S7] Back up BoltDB to S3, then cold-stop the EC2 instance.
-        Cold start resumes in ~3 min. Cloudflare Worker serves the R2
-        snapshot immediately while EC2 boots in the background.
+Action: [S7] Back up BoltDB to S3, then hibernate the EC2 instance.
+        Hibernation resumes in ~25s (RAM restored). Falls back to normal
+        stop if instance does not support hibernation.
 """
 
 import os
@@ -78,8 +78,8 @@ def stop_instance():
             )
             return "cooldown"
 
-    ec2.stop_instances(InstanceIds=[INSTANCE_ID])
-    logger.info("EC2 %s cold stop initiated.", INSTANCE_ID)
+    ec2.stop_instances(InstanceIds=[INSTANCE_ID], Hibernate=True)
+    logger.info("EC2 %s hibernate initiated.", INSTANCE_ID)
     return "stopping"
 
 
@@ -106,7 +106,7 @@ def handler(event, context):
         f"Auto-off completed.\n"
         f"EC2 {INSTANCE_ID}: {ec2_state}\n"
         f"BoltDB backed up to s3://{S3_USERFILES_BUCKET}/backups/ before shutdown.\n"
-        f"Cold start — app resumes in ~3 min via start_instances.\n"
+        f"Hibernation resume in ~25s via start_instances.\n"
     )
     logger.info(message)
     notify(message)

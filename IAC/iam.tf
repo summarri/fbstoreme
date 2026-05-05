@@ -195,6 +195,15 @@ resource "aws_iam_policy" "github_actions" {
         Action = ["kms:Decrypt", "kms:GenerateDataKey"]
         Resource = ["*"]
       },
+      {
+        Sid    = "KMSGrantForEBS"
+        Effect = "Allow"
+        Action = ["kms:CreateGrant"]
+        Resource = [aws_kms_key.main.arn]
+        Condition = {
+          Bool = { "kms:GrantIsForAWSResource" = "true" }
+        }
+      },
     ]
   })
 }
@@ -255,6 +264,19 @@ resource "aws_iam_policy" "lambda" {
         Effect = "Allow"
         Action = ["s3:PutObject", "s3:GetObject"]
         Resource = ["arn:aws:s3:::storeme-userfiles-*/*"]
+      },
+      {
+        # Required so Lambda can call ec2:StartInstances on instances with
+        # custom KMS-encrypted EBS volumes. EC2 re-establishes KMS grants on
+        # behalf of the caller — without CreateGrant the start fails with
+        # Server.InternalError before the instance even powers on.
+        Sid    = "KMSGrantForEBS"
+        Effect = "Allow"
+        Action = ["kms:CreateGrant"]
+        Resource = [aws_kms_key.main.arn]
+        Condition = {
+          Bool = { "kms:GrantIsForAWSResource" = "true" }
+        }
       },
       {
         Sid      = "SNSPublish"
