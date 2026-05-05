@@ -28,7 +28,7 @@ const cfCache = (caches as unknown as { default: Cache }).default;
 
 const WAKE_COOLDOWN_SECONDS = 120;   // don't spam Lambda
 const HEALTH_CACHE_SECONDS  = 15;    // cache EC2 health result at each CF PoP
-const FILEBROWSER_COOKIE    = "auth"; // filebrowser's session cookie name
+const FILEBROWSER_COOKIE    = "filebrowser_quantum_jwt"; // filebrowser Quantum session cookie name
 
 // ─── Entry point ──────────────────────────────────────────────────────────────
 
@@ -126,21 +126,32 @@ async function isEC2Up(ip: string, ctx: ExecutionContext): Promise<boolean> {
 
 // ─── Transparent proxy ────────────────────────────────────────────────────────
 
-function proxyToEC2(request: Request, ip: string): Promise<Response> {
+async function proxyToEC2(request: Request, ip: string): Promise<Response> {
   const url = new URL(request.url);
-  // ip is origin.storeme.cloudfabric.dev (grey-cloud) — no Host override needed.
-  // The URL hostname becomes the HTTP Host header, routing directly to EC2.
   const originUrl = `http://${ip}${url.pathname}${url.search}`;
 
   const headers = new Headers(request.headers);
-  headers.set("X-Forwarded-For", request.headers.get("CF-Connecting-IP") ?? "");
+  headers.set("X-Forwarded-For",   request.headers.get("CF-Connecting-IP") ?? "");
   headers.set("X-Forwarded-Proto", "https");
+  headers.set("X-Forwarded-Host",  url.hostname);
 
-  return fetch(originUrl, {
+  const resp = await fetch(originUrl, {
     method:  request.method,
     headers,
     body:    ["GET", "HEAD"].includes(request.method) ? undefined : request.body,
   });
+
+  // Filebrowser Quantum sets Set-Cookie Domain to the pod's internal IP.
+  // Browsers reject cookies whose domain doesn't match the request origin,
+  // so rewrite it to the public hostname before returning to the client.
+  const setCookie = resp.headers.get("Set-Cookie");
+  if (setCookie && setCookie.includes("Domain=")) {
+    const newHeaders = new Headers(resp.headers);
+    newHeaders.set("Set-Cookie", setCookie.replace(/;\s*Domain=[^;]*/i, `; Domain=${url.hostname}`));
+    return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers: newHeaders });
+  }
+
+  return resp;
 }
 
 // ─── JWT validation (HS256) ──────────────────────────────────────────────────
