@@ -252,26 +252,26 @@ async function serveOfflineResponse(
 
   // ── Static assets: let browser use its own cache; 503 if not cached ───────
   if (method === "GET" && (path.startsWith("/static/") || path.endsWith(".js") || path.endsWith(".css"))) {
-    return new Response("App warming up — reload in ~30s", {
+    return new Response("App warming up — reload in ~3 min", {
       status: 503,
-      headers: { "Retry-After": "30", "Cache-Control": "no-store" },
+      headers: { "Retry-After": "180", "Cache-Control": "no-store" },
     });
   }
 
   // ── Health endpoint: tell the browser how long to wait ───────────────────
   if (path === "/health" || path === "/api/health") {
-    return new Response(JSON.stringify({ status: "starting", retryAfterSeconds: 30 }), {
+    return new Response(JSON.stringify({ status: "starting", retryAfterSeconds: 180 }), {
       status: 503,
-      headers: { "Content-Type": "application/json", "Retry-After": "30" },
+      headers: { "Content-Type": "application/json", "Retry-After": "180" },
     });
   }
 
   // ── Everything else → 503 with JSON ──────────────────────────────────────
   return new Response(
-    JSON.stringify({ error: "App is starting up", retryAfterSeconds: 30 }),
+    JSON.stringify({ error: "App is starting up", retryAfterSeconds: 180 }),
     {
       status: 503,
-      headers: { "Content-Type": "application/json", "Retry-After": "30" },
+      headers: { "Content-Type": "application/json", "Retry-After": "180" },
     },
   );
 }
@@ -309,17 +309,17 @@ function pollingScript(): string {
   banner.textContent = '⏳ App is warming up…';
   document.body.appendChild(banner);
 
-  var attempts = 0;
+  var started = Date.now();
   var interval = setInterval(function() {
-    attempts++;
     fetch('/health').then(function(r) {
       if (r.ok) {
         clearInterval(interval);
         banner.textContent = '✅ Ready — reloading…';
         setTimeout(function() { window.location.reload(true); }, 800);
       } else {
-        var secs = Math.min(30 + attempts * 5, 180);
-        banner.textContent = '⏳ App is warming up… (~' + secs + 's remaining)';
+        var elapsed = Math.floor((Date.now() - started) / 1000);
+        var remaining = Math.max(180 - elapsed, 5);
+        banner.textContent = '⏳ App is warming up… (~' + remaining + 's remaining)';
       }
     }).catch(function() {});
   }, 3000);

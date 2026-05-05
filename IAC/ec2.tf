@@ -25,8 +25,6 @@ resource "aws_instance" "app" {
   vpc_security_group_ids = [aws_security_group.app.id]
   iam_instance_profile   = aws_iam_instance_profile.app.name
 
-  hibernation = true
-
   # [S3] Prevent accidental termination via console, CLI, or Terraform.
   # Must be set to false explicitly before any intentional termination.
   disable_api_termination = true
