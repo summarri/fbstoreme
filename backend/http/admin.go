@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/gtsteffaniak/filebrowser/backend/adapters/fs/files"
+	"github.com/gtsteffaniak/filebrowser/backend/common/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/database/activity"
 )
 
@@ -119,6 +120,81 @@ func storageInfoHandler(w http.ResponseWriter, r *http.Request, d *requestContex
 		"quota": quota,
 		"used":  used,
 	})
+}
+
+// adminSetRoleRequest is the body for promoting/demoting a user.
+type adminSetRoleRequest struct {
+	IsAdmin bool `json:"isAdmin"`
+}
+
+// adminSetRoleHandler promotes or demotes a user to/from admin.
+// @Summary Admin: set user role
+// @Tags Admin
+// @Accept json
+// @Param id query int true "User ID"
+// @Success 204
+// @Failure 400 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Router /api/admin/users/role [put]
+func adminSetRoleHandler(w http.ResponseWriter, r *http.Request, d *requestContext) (int, error) {
+	idStr := r.URL.Query().Get("id")
+	id, err := strconv.ParseUint(idStr, 10, 64)
+	if err != nil {
+		return http.StatusBadRequest, fmt.Errorf("invalid user id")
+	}
+	if uint(id) == d.user.ID {
+		return http.StatusForbidden, fmt.Errorf("cannot change your own role")
+	}
+	target, err := store.Users.Get(uint(id))
+	if err != nil {
+		return http.StatusNotFound, fmt.Errorf("user not found")
+	}
+	var req adminSetRoleRequest
+	if decodeErr := json.NewDecoder(r.Body).Decode(&req); decodeErr != nil {
+		return http.StatusBadRequest, decodeErr
+	}
+	target.Permissions.Admin = req.IsAdmin
+	if updateErr := store.Users.Update(target, true, "Permissions"); updateErr != nil {
+		return http.StatusInternalServerError, updateErr
+	}
+	return http.StatusNoContent, nil
+}
+
+// adminDeleteUserRequest is the body for deleting a user with password verification.
+type adminDeleteUserRequest struct {
+	Password string `json:"password"`
+}
+
+// adminDeleteUserHandler verifies the admin's password then deletes the target user.
+// @Summary Admin: delete user
+// @Tags Admin
+// @Accept json
+// @Param id query int true "User ID to delete"
+// @Success 200
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Router /api/admin/users [delete]
+func adminDeleteUserHandler(w http.ResponseWriter, r *http.Request, d *requestContext) (int, error) {
+	idStr := r.URL.Query().Get("id")
+	id, err := strconv.ParseUint(idStr, 10, 64)
+	if err != nil {
+		return http.StatusBadRequest, fmt.Errorf("invalid user id")
+	}
+	if uint(id) == d.user.ID {
+		return http.StatusForbidden, fmt.Errorf("cannot delete your own account")
+	}
+	var req adminDeleteUserRequest
+	if decodeErr := json.NewDecoder(r.Body).Decode(&req); decodeErr != nil {
+		return http.StatusBadRequest, decodeErr
+	}
+	if checkErr := utils.CheckPwd(req.Password, d.user.Password); checkErr != nil {
+		return http.StatusUnauthorized, fmt.Errorf("incorrect password")
+	}
+	if deleteErr := store.Users.Delete(uint(id)); deleteErr != nil {
+		return errToStatus(deleteErr), deleteErr
+	}
+	return http.StatusOK, nil
 }
 
 // adminActivityHandler returns activity events.

@@ -235,6 +235,8 @@ func StartHttp(ctx context.Context, storage database.Store, shutdownComplete cha
 	// ========================================
 	api.HandleFunc("GET /admin/users", withAdmin(adminUsersHandler))
 	api.HandleFunc("PUT /admin/users/quota", withAdmin(adminUpdateQuotaHandler))
+	api.HandleFunc("PUT /admin/users/role", withAdmin(adminSetRoleHandler))
+	api.HandleFunc("DELETE /admin/users", withAdmin(adminDeleteUserHandler))
 	api.HandleFunc("GET /admin/activity", withAdmin(adminActivityHandler))
 	api.HandleFunc("GET /admin/storage", withUser(storageInfoHandler))
 

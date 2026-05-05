@@ -63,6 +63,14 @@
         <dt>Quota</dt><dd>{{ formatBytes(selectedUser.storageQuota) }}</dd>
         <dt>Usage</dt><dd>{{ quotaPct(selectedUser).toFixed(1) }}%</dd>
       </dl>
+      <div class="user-actions" v-if="!isSelf">
+        <button class="btn-action promote" @click="toggleRole">
+          {{ selectedUser.isAdmin ? 'Demote to User' : 'Promote to Admin' }}
+        </button>
+        <button class="btn-action delete" @click="openDeleteDialog">Delete User</button>
+      </div>
+      <p class="self-note" v-else>You cannot modify your own account here.</p>
+      <p v-if="roleError" class="error-text">{{ roleError }}</p>
     </div>
 
     <!-- Activity graph -->
@@ -117,6 +125,31 @@
       </table>
     </div>
 
+    <!-- Delete user confirmation dialog -->
+    <div class="modal-overlay" v-if="deleteDialog.open" @click.self="closeDeleteDialog">
+      <div class="modal-card">
+        <h3>Delete {{ deleteDialog.user?.username }}?</h3>
+        <p class="warn-text">This action is permanent and cannot be undone.</p>
+        <label>
+          Your admin password
+          <input
+            type="password"
+            v-model="deleteDialog.password"
+            class="neon-input"
+            placeholder="Enter your password to confirm"
+            @keyup.enter="confirmDelete"
+          />
+        </label>
+        <div class="modal-actions">
+          <button class="button danger" @click="confirmDelete" :disabled="deleteDialog.loading">
+            {{ deleteDialog.loading ? 'Deleting…' : 'Delete' }}
+          </button>
+          <button class="button secondary" @click="closeDeleteDialog">Cancel</button>
+        </div>
+        <p v-if="deleteDialog.error" class="error-text">{{ deleteDialog.error }}</p>
+      </div>
+    </div>
+
     <!-- Extend quota dialog -->
     <div class="modal-overlay" v-if="quotaDialog.open" @click.self="quotaDialog.open = false">
       <div class="modal-card">
@@ -136,7 +169,8 @@
 </template>
 
 <script>
-import { getAdminUsers, getActivity, updateUserQuota } from "@/api/admin";
+import { getAdminUsers, getActivity, updateUserQuota, setUserRole, deleteUser } from "@/api/admin";
+import { state } from "@/store";
 
 const DAY = 86400;
 
@@ -163,7 +197,22 @@ export default {
         gb: 1,
         error: "",
       },
+      deleteDialog: {
+        open: false,
+        user: null,
+        password: "",
+        loading: false,
+        error: "",
+      },
+      roleError: "",
     };
+  },
+  computed: {
+    isSelf() {
+      if (!this.selectedUser || !state.user) return false;
+      return this.selectedUser.id === state.user.id ||
+             this.selectedUser.username === state.user.username;
+    },
   },
   async mounted() {
     await this.loadUsers();
@@ -233,6 +282,42 @@ export default {
         gb: Math.ceil(u.storageQuota / (1 << 30)),
         error: "",
       };
+    },
+    async toggleRole() {
+      this.roleError = "";
+      const newRole = !this.selectedUser.isAdmin;
+      try {
+        await setUserRole(this.selectedUser.id, newRole);
+        await this.loadUsers();
+        // keep the updated user selected
+        this.selectedUser = this.users.find(u => u.id === this.selectedUser.id) || null;
+      } catch (e) {
+        this.roleError = e.message || "Failed to update role";
+      }
+    },
+    openDeleteDialog() {
+      this.deleteDialog = { open: true, user: this.selectedUser, password: "", loading: false, error: "" };
+    },
+    closeDeleteDialog() {
+      this.deleteDialog = { open: false, user: null, password: "", loading: false, error: "" };
+    },
+    async confirmDelete() {
+      if (!this.deleteDialog.password) {
+        this.deleteDialog.error = "Password is required";
+        return;
+      }
+      this.deleteDialog.loading = true;
+      this.deleteDialog.error = "";
+      try {
+        await deleteUser(this.deleteDialog.user.id, this.deleteDialog.password);
+        this.closeDeleteDialog();
+        this.selectedUser = null;
+        await this.loadUsers();
+      } catch (e) {
+        this.deleteDialog.error = e.message || "Failed to delete user";
+      } finally {
+        this.deleteDialog.loading = false;
+      }
     },
     async saveQuota() {
       const bytes = this.quotaDialog.gb * (1 << 30);
@@ -356,4 +441,18 @@ export default {
 .error-text { color: #ff7070; font-size: 0.85em; margin-top: 0.5em; }
 .neon-input { width: 100%; padding: 0.4em 0.6em; border-radius: 6px; border: 1px solid var(--divider, #2e3c4a);
   background: var(--surface, #141d24); color: inherit; font-size: 1em; }
+
+/* User action buttons */
+.user-actions { display: flex; gap: 0.75em; margin-top: 1em; }
+.btn-action { padding: 0.4em 1.1em; border-radius: 6px; font-size: 0.875em;
+  cursor: pointer; border: none; font-weight: 500; }
+.btn-action.promote { background: #0066ff22; color: #4fa3ff; border: 1px solid #4fa3ff44; }
+.btn-action.promote:hover { background: #0066ff44; }
+.btn-action.delete { background: #e8404022; color: #ff7070; border: 1px solid #e8404044; }
+.btn-action.delete:hover { background: #e8404044; }
+.self-note { font-size: 0.82em; opacity: 0.5; margin-top: 0.75em; }
+.warn-text { color: #f0a500; font-size: 0.85em; margin-bottom: 0.75em; }
+.button.danger { background: #c0392b; color: #fff; }
+.button.danger:hover { background: #e74c3c; }
+.button.danger:disabled { opacity: 0.5; cursor: not-allowed; }
 </style>

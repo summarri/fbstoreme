@@ -26,3 +26,19 @@ export async function getActivity(params = {}) {
 export async function getStorageInfo() {
   return fetchJSON(`${base}/storage`);
 }
+
+export async function setUserRole(userId, isAdmin) {
+  return fetchURL(`${base}/users/role?id=${userId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ isAdmin }),
+  });
+}
+
+export async function deleteUser(userId, adminPassword) {
+  return fetchURL(`${base}/users?id=${userId}`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password: adminPassword }),
+  });
+}

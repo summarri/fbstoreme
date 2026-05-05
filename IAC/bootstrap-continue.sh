@@ -175,6 +175,10 @@ data:
       database: "/data/database.db"
       sources:
         - path: "/srv"
+          name: "Files"
+          config:
+            createUserDir: true
+            defaultUserScope: "/"
     auth:
       methods:
         password:
