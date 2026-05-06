@@ -57,13 +57,14 @@ resource "aws_lambda_function" "auto_on" {
   runtime          = "python3.12"
   filename         = data.archive_file.auto_on.output_path
   source_code_hash = data.archive_file.auto_on.output_base64sha256
-  timeout          = 90  # waiter polls up to 50s for stopping→stopped; extra margin for start call
+  timeout          = 30   # HTTP path returns immediately; EventBridge path does the actual start
 
   environment {
     variables = {
       EC2_INSTANCE_ID      = aws_instance.app.id
       SNS_TOPIC_ARN        = aws_sns_topic.alerts.arn
       LAMBDA_INVOKE_SECRET = random_password.lambda_invoke_secret.result
+      WAKE_FLAG_PARAM      = "/storeme/wake-requested"
     }
   }
 
@@ -126,6 +127,38 @@ resource "aws_lambda_permission" "auto_on_function_url_public" {
   function_name          = aws_lambda_function.auto_on.function_name
   principal              = "*"
   function_url_auth_type = "NONE"
+}
+
+# ─── EventBridge: EC2 stopped → auto_on ─────────────────────────────────────
+# Fires the instant the instance reaches 'stopped' (after hibernation finishes).
+# auto_on checks the SSM wake flag — starts only if a user triggered a wake.
+
+resource "aws_cloudwatch_event_rule" "ec2_stopped" {
+  name        = "${var.project}-ec2-stopped"
+  description = "Trigger auto_on when EC2 reaches stopped state after hibernation"
+
+  event_pattern = jsonencode({
+    source      = ["aws.ec2"]
+    detail-type = ["EC2 Instance State-change Notification"]
+    detail = {
+      state       = ["stopped"]
+      instance-id = [aws_instance.app.id]
+    }
+  })
+}
+
+resource "aws_cloudwatch_event_target" "ec2_stopped_auto_on" {
+  rule      = aws_cloudwatch_event_rule.ec2_stopped.name
+  target_id = "auto-on"
+  arn       = aws_lambda_function.auto_on.arn
+}
+
+resource "aws_lambda_permission" "eventbridge_ec2_stopped" {
+  statement_id  = "AllowEventBridgeEC2Stopped"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.auto_on.function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.ec2_stopped.arn
 }
 
 # Allow SNS inactivity topic to invoke auto_off (30-min no-traffic trigger)

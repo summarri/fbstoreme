@@ -329,8 +329,16 @@ function pollingScript(): string {
         setTimeout(function() { window.location.reload(true); }, 800);
       } else {
         var elapsed = Math.floor((Date.now() - started) / 1000);
-        var remaining = Math.max(30 - elapsed, 5);
-        banner.textContent = '⏳ App is warming up… (~' + remaining + 's remaining)';
+        var msg;
+        if (elapsed < 45) {
+          // Normal hibernation resume — show countdown
+          msg = '⏳ App is warming up… (~' + Math.max(30 - elapsed, 5) + 's remaining)';
+        } else {
+          // Instance was still stopping when wake was triggered — show elapsed
+          var m = Math.floor(elapsed / 60), s = elapsed % 60;
+          msg = '⏳ App is starting… (' + m + 'm ' + (s < 10 ? '0' : '') + s + 's elapsed)';
+        }
+        banner.textContent = msg;
       }
     }).catch(function() {});
   }, 3000);

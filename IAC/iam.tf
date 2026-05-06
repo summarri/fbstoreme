@@ -260,6 +260,16 @@ resource "aws_iam_policy" "lambda" {
         ]
       },
       {
+        Sid    = "SSMWakeFlag"
+        Effect = "Allow"
+        Action = [
+          "ssm:PutParameter",
+          "ssm:GetParameter",
+          "ssm:DeleteParameter",
+        ]
+        Resource = "arn:aws:ssm:${var.aws_region}:*:parameter/storeme/wake-requested"
+      },
+      {
         Sid    = "S3Backup"
         Effect = "Allow"
         Action = ["s3:PutObject", "s3:GetObject"]

@@ -2,6 +2,7 @@ package http
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/indexing"
@@ -69,13 +70,15 @@ func dashboardHandler(w http.ResponseWriter, r *http.Request, d *requestContext)
 	bytesMap := map[string]int64{}
 
 	for _, source := range sources {
+		scopePattern := scopePathPattern(d, source)
+
 		// ── per-type size + count ────────────────────────────────────────────
 		typeRows, err := indexDB.Query(`
 			SELECT type, COUNT(*) AS cnt, SUM(size) AS total_size
 			FROM index_items
-			WHERE source = ? AND is_dir = 0 AND size > 0
+			WHERE source = ? AND path LIKE ? AND is_dir = 0 AND size > 0
 			GROUP BY type
-		`, source)
+		`, source, scopePattern)
 		if err == nil {
 			for typeRows.Next() {
 				var fileType string
@@ -107,8 +110,8 @@ func dashboardHandler(w http.ResponseWriter, r *http.Request, d *requestContext)
 		actRows, err := indexDB.Query(`
 			SELECT mod_time, size
 			FROM index_items
-			WHERE source = ? AND is_dir = 0 AND size > 0 AND mod_time >= ?
-		`, source, cutoff)
+			WHERE source = ? AND path LIKE ? AND is_dir = 0 AND size > 0 AND mod_time >= ?
+		`, source, scopePattern, cutoff)
 		if err == nil {
 			for actRows.Next() {
 				var modTime, size int64
@@ -141,10 +144,10 @@ func dashboardHandler(w http.ResponseWriter, r *http.Request, d *requestContext)
 		rows, err := indexDB.Query(`
 			SELECT name, path, type, size, mod_time
 			FROM index_items
-			WHERE source = ? AND is_dir = 0 AND size > 0
+			WHERE source = ? AND path LIKE ? AND is_dir = 0 AND size > 0
 			ORDER BY mod_time DESC
 			LIMIT 10
-		`, source)
+		`, source, scopePathPattern(d, source))
 		if err == nil {
 			for rows.Next() {
 				var rf RecentFile
@@ -237,6 +240,28 @@ func sortRecentFiles(files []RecentFile) {
 			files[j], files[j-1] = files[j-1], files[j]
 		}
 	}
+}
+
+// scopePathPattern returns the SQL LIKE pattern that restricts index queries
+// to only the paths the user is allowed to see within a given source.
+//
+// Users with root scope ("/" or "") see all files → pattern is "%".
+// Users scoped to a subdirectory (e.g. "/testuser1") → pattern is "/testuser1/%".
+//
+// This prevents the dashboard from aggregating files belonging to other users
+// when multiple users share the same source.
+func scopePathPattern(d *requestContext, sourceName string) string {
+	for _, scope := range d.user.Scopes {
+		if scope.Name != sourceName {
+			continue
+		}
+		trimmed := strings.Trim(scope.Scope, "/")
+		if trimmed == "" {
+			return "%" // root scope — no restriction
+		}
+		return "/" + trimmed + "/%" // e.g. "/testuser1/%"
+	}
+	return "%" // source not in user scopes — default: no restriction
 }
 
 // categoriseType maps a MIME type string to a broad category.
